@@ -34,7 +34,7 @@ import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import DataLoader, TensorDataset
+from tqdm import tqdm
 from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
 
@@ -44,6 +44,7 @@ if str(ROOT) not in sys.path:
 
 from experiments.block4_ml.ml_common import (
     ALL_7_OPTIMIZERS,
+    GPUTensorLoader,
     MLOptConfig,
     build_ml_equal_budget_20,
     probe_minibatch_noise_ratio,
@@ -142,8 +143,8 @@ def make_motif_loss_fn(lambda_emd: float = 0.5, lambda_l1: float = 1e-3):
 
 
 def _load_stage2_tensors(
-    cache_path: str | None, batch_size: int, seed: int
-) -> Tuple[DataLoader, DataLoader, DataLoader, int, int, str]:
+    cache_path: str | None, batch_size: int, seed: int, device: torch.device
+) -> Tuple[GPUTensorLoader, GPUTensorLoader, GPUTensorLoader, int, int, str]:
     if cache_path:
         p = Path(cache_path)
         if p.suffix == ".pt":
@@ -175,11 +176,10 @@ def _load_stage2_tensors(
 
     n_concepts = int(Xtr.shape[2])
     n_classes = int(torch.cat([ytr, yva, yte]).max().item()) + 1
-    g = torch.Generator().manual_seed(seed)
     return (
-        DataLoader(TensorDataset(Xtr, ytr), batch_size=batch_size, shuffle=True, generator=g),
-        DataLoader(TensorDataset(Xva, yva), batch_size=256, shuffle=False),
-        DataLoader(TensorDataset(Xte, yte), batch_size=256, shuffle=False),
+        GPUTensorLoader(Xtr, ytr, batch_size=batch_size, device=device, shuffle=True, seed=seed),
+        GPUTensorLoader(Xva, yva, batch_size=256, device=device, shuffle=False),
+        GPUTensorLoader(Xte, yte, batch_size=256, device=device, shuffle=False),
         n_concepts,
         n_classes,
         dlabel,
@@ -203,7 +203,7 @@ def main() -> None:
     ns = 2 if args.smoke else args.n_seeds
 
     tr_l0, va_l0, te_l0, n_concepts, n_classes, dlabel = _load_stage2_tensors(
-        args.cache_path, args.batch_size, seed=2026
+        args.cache_path, args.batch_size, seed=2026, device=device
     )
     loss_fn = make_motif_loss_fn(lambda_emd=0.5, lambda_l1=1e-3)
     val_target = 0.05 if args.smoke else (0.55 if dlabel == "engageclip_daisee_stage2" else 0.85)
@@ -219,13 +219,12 @@ def main() -> None:
     m0 = _builder().to(device)
     init_state_0 = {k: v.detach().cpu().clone() for k, v in m0.state_dict().items()}
     rho_hat = probe_minibatch_noise_ratio(m0, tr_l0, loss_fn, device, m_batches=5)
-    print(f"[Block 4d | {dlabel}] C={n_concepts}, K={n_classes}, Device={device}, rho_hat={rho_hat:.3f}", flush=True)
+    print(f"[Block 4d | {dlabel}] C={n_concepts}, K={n_classes}, Device={device} (in-VRAM), rho_hat={rho_hat:.3f}", flush=True)
 
     tune_recs: List[Dict[str, Any]] = []
-    t_tune_start = time.perf_counter()
-    for oi, opt_name in enumerate(ALL_7_OPTIMIZERS, start=1):
-        t_o = time.perf_counter()
-        opt_recs = []
+    total_tune = sum(len(cfg_map[o]) for o in ALL_7_OPTIMIZERS)
+    pbar = tqdm(total=total_tune, desc="4d Tune [MoTIF]", ncols=96)
+    for opt_name in ALL_7_OPTIMIZERS:
         for cfg in cfg_map[opt_name]:
             r = train_one_ml_run(
                 model_builder=_builder,
@@ -241,18 +240,10 @@ def main() -> None:
                 seed=2026,
                 meta={"block": "block4d_motif", "phase": "tune", "dataset": dlabel, "rho_hat": rho_hat},
             )
-            opt_recs.append(r)
             tune_recs.append(r)
-        df_o = pd.DataFrame(opt_recs)
-        best_va = float(df_o["val_acc"].max()) if np.any(np.isfinite(df_o["val_acc"])) else 0.0
-        sa_o = float(df_o["converged"].mean())
-        elapsed_o = time.perf_counter() - t_o
-        eta_s = (time.perf_counter() - t_tune_start) / oi * (len(ALL_7_OPTIMIZERS) - oi)
-        print(
-            f"  [Tune {oi}/{len(ALL_7_OPTIMIZERS)} | {dlabel}] {opt_name:8s} ({len(opt_recs)} cfgs) "
-            f"done in {elapsed_o:5.1f}s | S_A={sa_o:.2f} | best_val_acc={best_va:.4f} | ETA={eta_s:4.0f}s",
-            flush=True,
-        )
+            pbar.set_postfix(opt=opt_name, lr=f"{cfg.lr:.1e}", val=f"{r['val_acc']:.3f}" if np.isfinite(r["val_acc"]) else "div")
+            pbar.update(1)
+    pbar.close()
 
     df_tune = pd.DataFrame(tune_recs)
     best_cids = select_best_val_configs(df_tune)
@@ -260,10 +251,10 @@ def main() -> None:
 
     default_adam = MLOptConfig("adam", config_id=-2, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, weight_decay=0.0)
     eval_recs: List[Dict[str, Any]] = []
+    pbar_e = tqdm(total=ns * (len(ALL_7_OPTIMIZERS) + 1), desc="4d Eval [MoTIF]", ncols=96)
     for s_idx in range(ns):
-        t_s = time.perf_counter()
         seed = 2026 + s_idx
-        tr_l, va_l, te_l, _, _, _ = _load_stage2_tensors(args.cache_path, args.batch_size, seed=seed)
+        tr_l, va_l, te_l, _, _, _ = _load_stage2_tensors(args.cache_path, args.batch_size, seed=seed, device=device)
         set_all_seeds(seed)
         ms = _builder()
         init_state_s = {k: v.detach().cpu().clone() for k, v in ms.state_dict().items()}
@@ -287,10 +278,9 @@ def main() -> None:
                 meta={"block": "block4d_motif", "phase": f"eval_{mode_tag}", "dataset": dlabel, "rho_hat": rho_hat},
             )
             eval_recs.append(r)
-        print(
-            f"  [Eval Seed {s_idx+1}/{ns} | {dlabel}] 8 runs done in {time.perf_counter()-t_s:5.1f}s",
-            flush=True,
-        )
+            pbar_e.set_postfix(seed=s_idx + 1, opt=cfg.optimizer, test=f"{r['test_acc']:.3f}" if np.isfinite(r["test_acc"]) else "div")
+            pbar_e.update(1)
+    pbar_e.close()
 
     df_eval = pd.DataFrame(eval_recs)
     df_all = pd.concat([df_tune, df_eval], ignore_index=True)

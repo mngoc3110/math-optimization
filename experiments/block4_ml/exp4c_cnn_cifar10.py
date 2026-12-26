@@ -25,7 +25,7 @@ import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import DataLoader, Subset, TensorDataset
+from tqdm import tqdm
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -33,6 +33,7 @@ if str(ROOT) not in sys.path:
 
 from experiments.block4_ml.ml_common import (
     ALL_7_OPTIMIZERS,
+    GPUTensorLoader,
     MLOptConfig,
     build_ml_equal_budget_20,
     probe_minibatch_noise_ratio,
@@ -84,8 +85,8 @@ def _cnn_loss_fn(
 
 
 def _load_cifar10(
-    data_dir: Path, batch_size: int, seed: int, smoke: bool
-) -> Tuple[DataLoader, DataLoader, DataLoader]:
+    data_dir: Path, batch_size: int, seed: int, device: torch.device, smoke: bool
+) -> Tuple[GPUTensorLoader, GPUTensorLoader, GPUTensorLoader]:
     if smoke:
         rng = np.random.default_rng(seed)
         Xtr = torch.tensor(rng.standard_normal((256, 3, 32, 32)), dtype=torch.float32)
@@ -95,37 +96,33 @@ def _load_cifar10(
         Xte = torch.tensor(rng.standard_normal((64, 3, 32, 32)), dtype=torch.float32)
         yte = torch.tensor(rng.integers(0, 10, size=64), dtype=torch.long)
         return (
-            DataLoader(TensorDataset(Xtr, ytr), batch_size=batch_size, shuffle=True),
-            DataLoader(TensorDataset(Xva, yva), batch_size=batch_size, shuffle=False),
-            DataLoader(TensorDataset(Xte, yte), batch_size=batch_size, shuffle=False),
+            GPUTensorLoader(Xtr, ytr, batch_size=batch_size, device=device, shuffle=True, seed=seed, augment_cifar=True),
+            GPUTensorLoader(Xva, yva, batch_size=128, device=device, shuffle=False),
+            GPUTensorLoader(Xte, yte, batch_size=128, device=device, shuffle=False),
         )
 
-    from torchvision import datasets, transforms
+    from torchvision import datasets
 
-    mean, std = (0.4914, 0.4822, 0.4465), (0.2470, 0.2435, 0.2616)
-    tf_train = transforms.Compose(
-        [
-            transforms.RandomCrop(32, padding=4),
-            transforms.RandomHorizontalFlip(),
-            transforms.ToTensor(),
-            transforms.Normalize(mean, std),
-        ]
-    )
-    tf_eval = transforms.Compose([transforms.ToTensor(), transforms.Normalize(mean, std)])
+    ds_tr = datasets.CIFAR10(root=str(data_dir), train=True, download=True)
+    ds_te = datasets.CIFAR10(root=str(data_dir), train=False, download=True)
 
-    ds_train_aug = datasets.CIFAR10(root=str(data_dir), train=True, download=True, transform=tf_train)
-    ds_train_clean = datasets.CIFAR10(root=str(data_dir), train=True, download=False, transform=tf_eval)
-    ds_test = datasets.CIFAR10(root=str(data_dir), train=False, download=True, transform=tf_eval)
+    mean = torch.tensor([0.4914, 0.4822, 0.4465], dtype=torch.float32).view(1, 3, 1, 1)
+    std = torch.tensor([0.2470, 0.2435, 0.2616], dtype=torch.float32).view(1, 3, 1, 1)
+
+    # Pre-load normalized CIFAR-10 tensors directly to VRAM (~550 MB) + GPU-native augmentation!
+    X_all = (torch.tensor(ds_tr.data, dtype=torch.float32).permute(0, 3, 1, 2) / 255.0 - mean) / std
+    y_all = torch.tensor(ds_tr.targets, dtype=torch.long)
+    X_te = (torch.tensor(ds_te.data, dtype=torch.float32).permute(0, 3, 1, 2) / 255.0 - mean) / std
+    y_te = torch.tensor(ds_te.targets, dtype=torch.long)
 
     rng = np.random.default_rng(2026)
-    perm = rng.permutation(len(ds_train_aug))
-    tr_idx, va_idx = perm[:45000].tolist(), perm[45000:].tolist()
+    perm = rng.permutation(len(X_all))
+    tr_idx, va_idx = perm[:45000], perm[45000:]
 
-    g = torch.Generator().manual_seed(seed)
     return (
-        DataLoader(Subset(ds_train_aug, tr_idx), batch_size=batch_size, shuffle=True, num_workers=2, pin_memory=True, generator=g),
-        DataLoader(Subset(ds_train_clean, va_idx), batch_size=256, shuffle=False, num_workers=2, pin_memory=True),
-        DataLoader(ds_test, batch_size=256, shuffle=False, num_workers=2, pin_memory=True),
+        GPUTensorLoader(X_all[tr_idx], y_all[tr_idx], batch_size=batch_size, device=device, shuffle=True, seed=seed, augment_cifar=True),
+        GPUTensorLoader(X_all[va_idx], y_all[va_idx], batch_size=512, device=device, shuffle=False),
+        GPUTensorLoader(X_te, y_te, batch_size=512, device=device, shuffle=False),
     )
 
 
@@ -151,18 +148,17 @@ def main() -> None:
     if args.smoke:
         cfg_map = {k: v[:2] for k, v in cfg_map.items()}
 
-    tr_l0, va_l0, te_l0 = _load_cifar10(data_dir, args.batch_size, seed=2026, smoke=args.smoke)
+    tr_l0, va_l0, te_l0 = _load_cifar10(data_dir, args.batch_size, seed=2026, device=device, smoke=args.smoke)
     set_all_seeds(2026)
     m0 = SmallCIFAR10CNN().to(device)
     init_state_0 = {k: v.detach().cpu().clone() for k, v in m0.state_dict().items()}
     rho_hat = probe_minibatch_noise_ratio(m0, tr_l0, _cnn_loss_fn, device, m_batches=5)
-    print(f"[Block 4c | CIFAR-10 CNN] Device={device} | Initial mini-batch rho_hat={rho_hat:.3f}", flush=True)
+    print(f"[Block 4c | CIFAR-10 CNN] Device={device} (in-VRAM) | Initial mini-batch rho_hat={rho_hat:.3f}", flush=True)
 
     tune_recs: List[Dict[str, Any]] = []
-    t_tune_start = time.perf_counter()
-    for oi, opt_name in enumerate(ALL_7_OPTIMIZERS, start=1):
-        t_o = time.perf_counter()
-        opt_recs = []
+    total_tune = sum(len(cfg_map[o]) for o in ALL_7_OPTIMIZERS)
+    pbar = tqdm(total=total_tune, desc="4c Tune [cifar10]", ncols=96)
+    for opt_name in ALL_7_OPTIMIZERS:
         for cfg in cfg_map[opt_name]:
             r = train_one_ml_run(
                 model_builder=SmallCIFAR10CNN,
@@ -179,18 +175,10 @@ def main() -> None:
                 seed=2026,
                 meta={"block": "block4c_cnn", "phase": "tune", "dataset": "cifar10", "rho_hat": rho_hat},
             )
-            opt_recs.append(r)
             tune_recs.append(r)
-        df_o = pd.DataFrame(opt_recs)
-        best_va = float(df_o["val_acc"].max()) if np.any(np.isfinite(df_o["val_acc"])) else 0.0
-        sa_o = float(df_o["converged"].mean())
-        elapsed_o = time.perf_counter() - t_o
-        eta_s = (time.perf_counter() - t_tune_start) / oi * (len(ALL_7_OPTIMIZERS) - oi)
-        print(
-            f"  [Tune {oi}/{len(ALL_7_OPTIMIZERS)} | cifar10] {opt_name:8s} ({len(opt_recs)} cfgs) "
-            f"done in {elapsed_o:5.1f}s | S_A={sa_o:.2f} | best_val_acc={best_va:.4f} | ETA={eta_s:4.0f}s",
-            flush=True,
-        )
+            pbar.set_postfix(opt=opt_name, lr=f"{cfg.lr:.1e}", val=f"{r['val_acc']:.3f}" if np.isfinite(r["val_acc"]) else "div")
+            pbar.update(1)
+    pbar.close()
 
     df_tune = pd.DataFrame(tune_recs)
     best_cids = select_best_val_configs(df_tune)
@@ -198,10 +186,10 @@ def main() -> None:
 
     default_adam = MLOptConfig("adam", config_id=-2, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, weight_decay=0.0)
     eval_recs: List[Dict[str, Any]] = []
+    pbar_e = tqdm(total=ns * (len(ALL_7_OPTIMIZERS) + 1), desc="4c Eval [cifar10]", ncols=96)
     for s_idx in range(ns):
-        t_s = time.perf_counter()
         seed = 2026 + s_idx
-        tr_l, va_l, te_l = _load_cifar10(data_dir, args.batch_size, seed=seed, smoke=args.smoke)
+        tr_l, va_l, te_l = _load_cifar10(data_dir, args.batch_size, seed=seed, device=device, smoke=args.smoke)
         set_all_seeds(seed)
         ms = SmallCIFAR10CNN()
         init_state_s = {k: v.detach().cpu().clone() for k, v in ms.state_dict().items()}
@@ -226,10 +214,9 @@ def main() -> None:
                 meta={"block": "block4c_cnn", "phase": f"eval_{mode_tag}", "dataset": "cifar10", "rho_hat": rho_hat},
             )
             eval_recs.append(r)
-        print(
-            f"  [Eval Seed {s_idx+1}/{ns} | cifar10] 8 runs done in {time.perf_counter()-t_s:5.1f}s",
-            flush=True,
-        )
+            pbar_e.set_postfix(seed=s_idx + 1, opt=cfg.optimizer, test=f"{r['test_acc']:.3f}" if np.isfinite(r["test_acc"]) else "div")
+            pbar_e.update(1)
+    pbar_e.close()
 
     df_eval = pd.DataFrame(eval_recs)
     df_all = pd.concat([df_tune, df_eval], ignore_index=True)
