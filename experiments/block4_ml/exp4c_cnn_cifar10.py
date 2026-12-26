@@ -129,14 +129,18 @@ def _load_cifar10(
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="auto")
-    ap.add_argument("--epochs_tune", type=int, default=12)
-    ap.add_argument("--epochs_eval", type=int, default=30)
-    ap.add_argument("--batch_size", type=int, default=128)
+    ap.add_argument("--epochs_tune", type=int, default=8)
+    ap.add_argument("--epochs_eval", type=int, default=25)
+    ap.add_argument("--batch_size", type=int, default=256)
     ap.add_argument("--n_seeds", type=int, default=5)
+    ap.add_argument("--no_amp", action="store_true")
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
     device = select_device(args.device)
+    if device.type == "cuda":
+        torch.backends.cudnn.benchmark = True
+    use_amp = (not args.no_amp) and (device.type == "cuda")
     data_dir = ROOT / "data_cache"
     data_dir.mkdir(parents=True, exist_ok=True)
     ep_t = 2 if args.smoke else args.epochs_tune
@@ -172,6 +176,7 @@ def main() -> None:
                 epochs=ep_t,
                 val_acc_target=val_target,
                 use_cosine_lr=True,
+                use_amp=use_amp,
                 seed=2026,
                 meta={"block": "block4c_cnn", "phase": "tune", "dataset": "cifar10", "rho_hat": rho_hat},
             )
@@ -210,6 +215,7 @@ def main() -> None:
                 epochs=ep_e,
                 val_acc_target=val_target,
                 use_cosine_lr=True,
+                use_amp=use_amp,
                 seed=seed,
                 meta={"block": "block4c_cnn", "phase": f"eval_{mode_tag}", "dataset": "cifar10", "rho_hat": rho_hat},
             )

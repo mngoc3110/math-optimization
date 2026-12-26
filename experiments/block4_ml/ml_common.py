@@ -70,13 +70,10 @@ class GPUTensorLoader:
             else:
                 xb, yb = self.X[start:end], self.y[start:end]
             if self.augment_cifar:
-                # Fast vectorized GPU RandomHorizontalFlip + Pad-4 RandomCrop
+                # Branchless zero-sync GPU RandomHorizontalFlip + Pad-4 RandomCrop
                 b = xb.shape[0]
-                flip_mask = (torch.rand(b, generator=self.gen) < 0.5).to(self.device)
-                if torch.any(flip_mask):
-                    xb = xb.clone()
-                    xb[flip_mask] = torch.flip(xb[flip_mask], dims=[3])
-                # Pad 4 pixels on H, W -> (b, 3, 40, 40), crop random 32x32 window
+                flip_mask = (torch.rand(b, generator=self.gen) < 0.5).to(self.device, non_blocking=True)
+                xb = torch.where(flip_mask[:, None, None, None], torch.flip(xb, dims=[3]), xb)
                 xb_pad = torch.nn.functional.pad(xb, (4, 4, 4, 4), mode="reflect")
                 ox = int(torch.randint(0, 9, (1,), generator=self.gen).item())
                 oy = int(torch.randint(0, 9, (1,), generator=self.gen).item())
@@ -285,6 +282,7 @@ def train_one_ml_run(
     epochs: int,
     val_acc_target: float,
     use_cosine_lr: bool = False,
+    use_amp: bool = False,
     seed: int = 2026,
     meta: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
@@ -298,6 +296,8 @@ def train_one_ml_run(
         if use_cosine_lr
         else None
     )
+    amp_enabled = bool(use_amp and device.type == "cuda")
+    scaler = torch.amp.GradScaler("cuda", enabled=amp_enabled)
 
     grad_evals = 0
     grad_evals_to_target = np.nan
@@ -313,30 +313,34 @@ def train_one_ml_run(
     t0 = time.perf_counter()
     for ep in range(1, epochs + 1):
         model.train()
-        ep_loss_sum = 0.0
+        ep_loss_accum = torch.zeros((), device=device, dtype=torch.float32)
         ep_n = 0
         for batch in train_loader:
             opt.zero_grad(set_to_none=True)
-            loss, _, n = loss_fn(model, batch, device)
-            lv = float(loss.item())
-            if (not math.isfinite(lv)) or (lv > 1e5):
-                diverged = True
-                fail_reason = "loss_diverged"
-                break
-            loss.backward()
+            with torch.amp.autocast("cuda", dtype=torch.float16, enabled=amp_enabled):
+                loss, _, n = loss_fn(model, batch, device)
+            if amp_enabled:
+                scaler.scale(loss).backward()
+                scaler.step(opt)
+                scaler.update()
+            else:
+                loss.backward()
+                opt.step()
             grad_evals += 1
-            opt.step()
-            ep_loss_sum += lv * n
+            ep_loss_accum = ep_loss_accum + loss.detach().float() * n
             ep_n += n
 
-        if diverged:
+        last_train_loss = float((ep_loss_accum / max(1, ep_n)).item())
+        if (not math.isfinite(last_train_loss)) or (last_train_loss > 1e5):
+            diverged = True
+            fail_reason = "loss_diverged"
             break
 
         if sched is not None:
             sched.step()
 
-        last_train_loss = ep_loss_sum / max(1, ep_n)
-        val_loss, val_acc = evaluate_loader(model, val_loader, loss_fn, device)
+        with torch.amp.autocast("cuda", dtype=torch.float16, enabled=amp_enabled):
+            val_loss, val_acc = evaluate_loader(model, val_loader, loss_fn, device)
         if not math.isfinite(val_loss):
             diverged = True
             fail_reason = "val_loss_nonfinite"
