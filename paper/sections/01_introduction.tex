@@ -1,0 +1,34 @@
+% ==============================================================================
+% Section 1: Introduction (~1.0 - 1.2 pages in llncs)
+% Author guide: Write in clear, concise academic English; avoid basic calculus review.
+% ==============================================================================
+\section{Introduction}\label{sec:intro}
+
+% [TODO — Doan 1: Boi canh & Thach thuc thuc te]
+% Mo dau truc tiep vao bai toan toi uu hoa trong hoc may hien dai (ERM) voi chi phi O(d)
+% cua cac thuat toan bac nhat \cite{bottou2018optimization,sun2020survey}. Neu van de thuc te:
+% nguoi dung thuong mac dinh dung Adam, nhung hieu nang va do on dinh lai bien dong manh theo
+% do lech pho kappa, so chieu d, muc tron truc (rotation), va nhieu gradient rho.
+
+% [TODO — Doan 2: Khoang trong nghien cuu & ranh gioi tinh moi]
+% Nhan manh: tinh nhay xoay cua Adam DA duoc chung minh trong van lieu gan day
+% \cite{xie2025adam,zhang2025understanding}, va so sanh cong bang can cung ngan sach tuning
+% \cite{choi2019empirical,sivaprasad2020optimizer,schmidt2021descending,dahl2023benchmarking}.
+% Tuy nhien, van thieu mot khung phan tich thong nhat dinh luong tuong tac dong thoi
+% (kappa x d x theta/Q x rho) -> ban do do on dinh S_A -> quy tac chon kiem chung doc lap.
+
+\paragraph{Research Questions.}
+To bridge single-factor optimization theory and black-box deep learning benchmarks, this paper investigates three research questions:
+\begin{itemize}
+    \item \textbf{RQ1 (Geometry):} How do condition number $\kappa$, dimensionality $d$, and non-convex landscape topology affect convergence speed and stability across first-order optimizer families?
+    \item \textbf{RQ2 (Rotation and Noise):} How do orthogonal coordinate rotations ($R_\theta, Q$) and controlled gradient noise ($\rho$) alter optimizer rankings and safe hyperparameter regions?
+    \item \textbf{RQ3 (Stability Maps and Selection Rule):} Can quantitative stability maps ($S_A$) yield an interpretable, local-probe optimizer selection rule that outperforms default and single-solver tuned baselines on independent held-out synthetic and real ML workloads?
+\end{itemize}
+
+\paragraph{Contributions.}
+% [TODO — Chot 3-4 dong gop cu the theo dung so lieu da kiem chung]:
+\begin{enumerate}
+    \item \textbf{Unified Equal-Budget Evaluation Framework:} A reproducible \texttt{float64} suite across seven canonical first-order optimizers (verified against PyTorch to $\le 10^{-14}$), enforcing an equal $B = 20$ tuning budget, exact metric evaluation independent of gradient noise, and 100\% failure retention.
+    \item \textbf{Multi-Factor Stability Maps ($S_A$):} Systematic mapping of joint interactions across $(\kappa, \theta)$, $(\eta, \kappa)$, and $(\eta, \rho)$ in up to $d = 100$ dimensions and four multi-initialization non-convex landscapes, exposing regime-dependent Pareto tradeoffs and noise-induced rank reversals.
+    \item \textbf{Validated Local-Probe Selection Rule:} An interpretable selection rule calibrated strictly on development splits and validated on 12 unseen synthetic tasks (matching $6\times$-costlier full grid search on 11/12 tasks) as well as real machine learning workloads (feature-rotated $L_2$ logistic regression, MLP, CNN, and a temporal attention case study).
+\end{enumerate}

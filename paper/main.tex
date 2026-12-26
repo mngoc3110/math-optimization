@@ -1,0 +1,81 @@
+% ==============================================================================
+% CITA Conference Paper Template — Official Springer LNCS/CCIS (`llncs.cls` v2.26)
+% Strict Rule: Do NOT modify llncs.cls, fonts, margins, or running headers!
+% Target Length: <= 12 pages (including references) | Compiler: pdfLaTeX + BibTeX
+% ==============================================================================
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+% Path to standalone vector figures inside this template folder
+\graphicspath{{figures/}}
+
+\begin{document}
+
+% ==============================================================================
+% TITLE & AUTHORS (Springer LNCS Official Format)
+% ==============================================================================
+\title{Geometry and Noise-Aware Analysis of First-Order Optimization Methods for Machine Learning}
+\titlerunning{Geometry and Noise-Aware Analysis of First-Order Optimizers}
+
+\author{Nguyen Le Minh Ngoc\inst{1} \and
+Pham Vo Phuong Nam\inst{1} \and
+Nguyen Ngoc Dieu Huong\inst{1}}
+
+\authorrunning{N. L. M. Ngoc et al.}
+
+\institute{Department of Computer Science, Ho Chi Minh City University of Education (HCMUE), Ho Chi Minh City, Vietnam\\
+\email{\{ngocnlm, nampvp, huongnnd\}@hcmue.edu.vn}} % [TODO: Cap nhat dung email sinh vien/HCMUE]
+
+\maketitle
+
+% ==============================================================================
+% ABSTRACT (150–250 words — write/finalize after Block 4b–4d GPU numbers arrive)
+% ==============================================================================
+\begin{abstract}
+% [TODO — Hoan thien Abstract 150-200 tu sau khi co so lieu GPU Khoi 4b-4d]
+% Goi y 4 cau chuan Springer:
+% (1) Context & Problem: First-order optimization stability under coupled curvature (kappa),
+%     dimensionality (d), coordinate rotation (R_theta, Q), and gradient noise (rho).
+% (2) Method: Unified float64 evaluation across 7 canonical first-order optimizers under an
+%     equal 20-configuration tuning budget (AlgoPerf discipline) with 100% failure retention,
+%     constructing quantitative stability maps (S_A) and a local-probe optimizer selection rule.
+% (3) Key Quantitative Findings:
+%     - Rotation equivariance vs. diagonal collapse (Block 1 & Block 4a UCI LogReg);
+%     - Noise rank reversal: Adam drops to last place for rho >= 0.05 while AdaGrad/GD lead;
+%     - Non-convex stationary vs. global separation (Block 3);
+%     - RQ3 held-out validation: matches 6x-costlier Full Grid on 11/12 unseen tasks
+%       (S_A = 0.786 vs. Tuned Adam 0.685, 1.94x speedup, 2.74x lower non-convex gap).
+% (4) ML Transfer & Reproducibility: Validation across rotated L2 LogReg, MLP, CNN, and
+%     EngageCLIP MoTIF head; full code and raw logs available at GitHub.
+Understanding when first-order optimization methods converge reliably or fail under coupled geometric and stochastic perturbations remains critical for training modern machine learning models. We present a controlled empirical and mathematical evaluation of seven canonical first-order optimizers---GD/SGD, Polyak momentum, Nesterov accelerated gradient (NAG), AdaGrad, RMSProp, Adam, and AdamW---under an equal 20-configuration tuning budget and strict failure retention. Across synthetic rotated and high-dimensional quadratics ($d \le 100$, $\kappa \le 10^3$, isotropic Gaussian noise $\rho \le 0.2$), four multi-initialization non-convex landscapes, and real machine learning workloads, we quantify stability ($S_A$ with 95\% Wilson intervals) alongside convergence cost (\texttt{grad\_evals}). Our stability maps expose sharp regime-dependent rank reversals, and a lightweight local-probe selection rule validated on 12 unseen tasks matches exhaustive 6-optimizer grid search on 11/12 tasks at $6\times$ lower tuning cost ($S_A = 0.786$ vs.\ $0.685$ for tuned Adam, $1.94\times$ geometric speedup). All code, configurations, and raw logs are publicly released at \url{https://github.com/mngoc3110/math-optimization}.
+
+\keywords{First-order optimization \and Condition number \and Coordinate rotation \and Gradient noise \and Stability maps \and Algorithm selection.}
+\end{abstract}
+
+% ==============================================================================
+% MAIN SECTIONS (Target total length <= 12 pages including references)
+% Page budget guide:
+%   Sec 1 Intro (~1.2p) | Sec 2 Related Work (~1.2p) | Sec 3 Framework (~2.0p)
+%   Sec 4 Synthetic & RQ3 (~3.5p) | Sec 5 Real ML (~2.2p) | Sec 6 Concl + Refs (~1.9p)
+% ==============================================================================
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_framework}
+\input{sections/04_synthetic_results}
+\input{sections/05_ml_applications}
+\input{sections/06_conclusion}
+
+% ==============================================================================
+% BIBLIOGRAPHY — Official Springer LNCS Style (`splncs04.bst`, 39 verified refs)
+% ==============================================================================
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}

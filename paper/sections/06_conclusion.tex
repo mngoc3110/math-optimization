@@ -1,0 +1,24 @@
+% ==============================================================================
+% Section 6: Limitations, Reproducibility, and Conclusion (~0.8 - 1.0 page)
+% ==============================================================================
+\section{Limitations, Reproducibility, and Conclusion}\label{sec:conclusion}
+
+\paragraph{Limitations and Scope Boundaries.}
+% [TODO — Giu chat 3 ranh gioi khoa hoc theo dung yeu cau phan bien]:
+\begin{enumerate}
+    \item \textbf{Synthetic vs.\ Real Mini-Batch Noise:} Our Block~2 Gaussian noise model~\eqref{eq:noise_model} isolates isotropic signal-to-noise scaling ($\rho$), whereas mini-batch gradients in deep learning exhibit state-dependent, anisotropic, and potentially heavy-tailed noise~\cite{zhu2019anisotropic,simsekli2019tail,zhang2020why}.
+    \item \textbf{Optimization vs.\ Generalization:} Faster training loss reduction or higher synthetic $S_A$ does not automatically guarantee superior test accuracy on deep neural networks, motivating our explicit separation of training loss, $S_A$, and held-out test accuracy in Table~\ref{tab:ml_results}.
+    \item \textbf{Search-Space Conditioning and Extensions:} Empirical rankings remain conditioned on our public $B = 20$ hyperparameter grid (Table~\ref{tab:tuning}). Extending this framework to non-diagonal second-order/Kronecker preconditioners (e.g., Shampoo, K-FAC, L-BFGS) and sharpness-aware minimization (SAM~\cite{foret2021sharpness}) to mitigate off-diagonal rotation sensitivity is a natural direction for future work.
+\end{enumerate}
+
+\paragraph{Reproducibility Statement.}
+All source code, YAML hyperparameter configurations, seven automated unit tests (including \texttt{float64} PyTorch parity and rotational equivariance checks), lossless raw experimental logs retaining 100\% of failed/diverged runs, and table/figure generation scripts are publicly archived at \url{https://github.com/mngoc3110/math-optimization}.
+
+\paragraph{Conclusion.}
+% [TODO — Tom tat gon 1 doan 5-6 cau chot lai cau tra loi cho RQ1, RQ2, RQ3]:
+% Khang dinh thong diep chinh: khong co mot optimizer "thong tri tuyet doi" tren moi che do;
+% hinh hoc (kappa, tinh khong loi), he truc toa do (xoay R_theta, Q) va nhieu gradient (rho)
+% tao nen su danh doi Pareto ro ret giua Do on dinh S_A va Toc do hoi tu. Ban do S_A cung
+% Quy tac chon dua tren phep do cuc bo (RQ3) giup dat hieu nang ngang ngua tim luoi toan phan
+% voi chi phi tuning nho hon 6 lan.
+Our unified analysis demonstrates that no single first-order optimizer dominates across all geometric and noise regimes. Rather, conditioning ($\kappa$), coordinate coupling ($\theta, Q$), gradient noise ($\rho$), and non-convex basin topology govern sharp Pareto tradeoffs between tuning stability ($S_A$) and convergence speed. Quantifying these tradeoffs via equal-budget stability maps enables a lightweight, interpretable selection rule that matches exhaustive multi-optimizer grid search on 11 of 12 unseen regimes at one-sixth the tuning budget, offering practical, mathematically grounded guidance for training modern machine learning models.

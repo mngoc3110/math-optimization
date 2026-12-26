@@ -1,0 +1,39 @@
+% ==============================================================================
+% Section 5: Real Machine Learning Validation (~2.0 - 2.2 pages)
+% ==============================================================================
+\section{Machine Learning Validation and Transfer}\label{sec:ml}
+
+\subsection{Block 4a: Feature-Rotated $L_2$-Regularized Logistic Regression}
+
+To verify whether coordinate rotation sensitivity transfers directly to real tabular data without altering the underlying optimization problem, we train $L_2$-regularized multinomial logistic regression ($\lambda_{\text{reg}} = 10^{-2}$) on two UCI datasets---Breast Cancer ($p=30$) and Optical Digits ($p=64$)---comparing standardized features $X$ against orthogonally rotated features $\tilde{X} = X Q$ ($Q^T Q = I_p$) with synchronized weight initialization $\tilde{W}_0 = Q^T W_0$. Because both logits $\tilde{X}\tilde{W} = X Q Q^T W = X W$ and the $L_2$ penalty $\|\tilde{W}\|_F^2 = \|W\|_F^2$ are strictly rotation-invariant (unlike $L_1$), any performance shift arises purely from optimizer basis dependence.
+
+% [TODO — Hoan thien phan tich tu ket qua that Khoi 4a (2,800 runs, 5 seeds) & Fig.~\ref{fig:logreg_rot}]:
+% - Exact equivariance confirmed on real UCI data: GD, Polyak, NAG match to <= 8.88e-16 in train loss
+%   and identical Test Accuracy (98.77% Breast Cancer, 96.33% Digits) before vs. after X -> XQ.
+% - Adaptive methods break equivariance sharply on Optical Digits (p=64): RMSProp slows 2.65x
+%   (20 -> 53 grad evals), Adam slows 2.22x (32 -> 71 evals, slower than GD=18, NAG=37, Polyak=43),
+%   and AdamW shifts Test Accuracy by +1.78 percentage points (93.22% -> 95.00%) solely from basis rotation.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig5a_logreg_rotation.pdf}
+    \caption{Block~4a real-data rotation transfer ($L_2$-regularized logistic regression on UCI Breast Cancer and Optical Digits, 5 shared seeds, $B=20$). GD, Polyak, and NAG remain identically invariant under $X \mapsto XQ$, whereas adaptive methods exhibit pronounced speed and stability shifts.}
+    \label{fig:logreg_rot}
+\end{figure}
+
+\subsection{Blocks 4b--4d: Deep Learning Workloads and Case Study}
+
+% [TODO — Dien phan tich sau khi tai `block4_gpu_results.zip` tu Kaggle GPU va chay:
+%   python3 analysis/make_table5.py && python3 analysis/export_latex_tables.py ]
+% Tach bach ro 3 thuoc do doc lap tren 5 shared seeds (tune chi tren Validation, do tren Test):
+%   (i) Training Loss (toc do toi uu hoa),
+%  (ii) Grid Stability S_A (do rong dai sieu tham so),
+% (iii) Held-out Test Accuracy (kha nang tong quat hoa — khong suy dien tu train loss!).
+%
+% Cac bai toan gom:
+% - Block 4b: 2-Layer MLP tren MNIST & Fashion-MNIST (7 optimizers + Default Adam, 5 seeds).
+% - Block 4c: Small CNN tren CIFAR-10 (CosineAnnealingLR dung chung, 5 seeds).
+% - Block 4d: Case Study Tang 2 MoTIFTemporalHead (DiagonalTemporalAttention + CE + 0.5*EMD + 1e-3*L1)
+%   tu du an EngageCLIP-Concept de kiem chung chuyen giao Quy tac chon RQ3 tren mo hinh chu y thoi gian.
+
+\input{tables/table5_ml}

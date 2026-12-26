@@ -1,0 +1,44 @@
+% ==============================================================================
+% Section 3: Mathematical & Experimental Evaluation Framework (~2.0 pages)
+% ==============================================================================
+\section{Mathematical and Experimental Framework}\label{sec:framework}
+
+\subsection{Mathematical Preliminaries and Stability Regimes}
+
+Consider unconstrained minimization $\min_{\mathbf{x} \in \mathbb{R}^d} f(\mathbf{x})$. For a strongly convex quadratic $f(\mathbf{x}) = \frac{1}{2}\mathbf{x}^T A \mathbf{x}$ with $A = Q \Lambda Q^T \succ 0$, eigenvalues $0 < \lambda_{\min} = \lambda_1 \le \dots \le \lambda_d = \lambda_{\max}$, and condition number $\kappa = \lambda_{\max}/\lambda_{\min}$, gradient descent $\mathbf{x}_{t+1} = \mathbf{x}_t - \eta A \mathbf{x}_t$ decomposes into eigenmodes $\tilde{x}_{i,t} = (1 - \eta \lambda_i)^t \tilde{x}_{i,0}$~\cite{boyd2004convex,bubeck2015convex}. Four distinct regimes emerge:
+\begin{enumerate}
+    \item $0 < \eta \le 1/\lambda_{\max}$: monotone convergence;
+    \item $1/\lambda_{\max} < \eta < 2/\lambda_{\max}$: damped oscillation (convergent);
+    \item $\eta = 2/\lambda_{\max}$: persistent period-2 oscillation $\tilde{x}_{\max,t} = (-1)^t \tilde{x}_{\max,0}$ (\emph{non-convergent}, yet bounded rather than divergent);
+    \item $\eta > 2/\lambda_{\max}$: exponential \emph{divergence} whenever $\tilde{x}_{\max,0} \ne 0$.
+\end{enumerate}
+For Polyak heavy-ball momentum ($\mathbf{v}_{t+1} = \beta\mathbf{v}_t + \mathbf{g}_t$) and Nesterov accelerated gradient (NAG, implemented via the single-gradient-evaluation lookahead form matching PyTorch), the quadratic stability boundaries are $\eta < \frac{2(1+\beta)}{\lambda_{\max}}$ and $\eta < \frac{2(1+\beta)}{(1+2\beta)\lambda_{\max}}$, respectively~\cite{cohen2021gradient}.
+
+\paragraph{Rotational Equivariance vs.\ Diagonal Preconditioning.}
+Under any orthogonal transformation $A \mapsto \tilde{A} = Q A Q^T$ ($Q^T Q = I_d$) with synchronously rotated initialization $\tilde{\mathbf{x}}_0 = Q\mathbf{x}_0$ and noise $\tilde{\boldsymbol{\xi}}_t = Q\boldsymbol{\xi}_t$, $\nabla \tilde{f}(Q\mathbf{x}) = Q\nabla f(\mathbf{x})$. Consequently, GD, Polyak, and NAG satisfy $\tilde{\mathbf{x}}_t = Q\mathbf{x}_t$ and $\tilde{f}(\tilde{\mathbf{x}}_t) = f(\mathbf{x}_t)$ identically at every step. In contrast, coordinate-wise adaptive methods (AdaGrad, RMSProp, Adam, AdamW) square individual coordinates via $\mathbf{g}_t \odot \mathbf{g}_t$, violating equivariance because $(Q\mathbf{g}_t)^{\odot 2} \ne Q(\mathbf{g}_t^{\odot 2})$~\cite{xie2025adam,zhang2025understanding}. Moreover, Adam's bias correction $\hat{\mathbf{m}}_t = \mathbf{m}_t / (1-\beta_1^t)$ guarantees $\mathbb{E}[\hat{\mathbf{m}}_t] = \mathbb{E}[\mathbf{g}_t]$ strictly under stationary gradient expectations; along moving iterates it serves solely as an initialization-bias correction.
+
+\subsection{Benchmark Families and Dimension-Normalized Noise Model}
+
+To evaluate \textbf{RQ1--RQ2} systematically, we construct two synthetic quadratic families and four standard non-convex benchmarks summarized in Table~\ref{tab:benchmarks}. In Block~1, $A_{\kappa,\theta} = R_\theta \operatorname{diag}(1, \kappa) R_\theta^T$ sweeps $\theta \in \{0^\circ, 15^\circ, 30^\circ, 45^\circ, 60^\circ, 90^\circ\}$. In Block~2, we scale to $d \in \{2, 10, 50, 100\}$ with log-spaced eigenvalues $\lambda_i = \kappa^{(i-1)/(d-1)}$ and Haar-uniform orthogonal rotations $Q$ generated via sign-corrected QR decomposition (paired via common random numbers against $Q = I_d$).
+
+To isolate signal-to-noise sensitivity independently of dimensionality $d$, Block~2 injects additive isotropic Gaussian noise:
+\begin{equation}\label{eq:noise_model}
+    \tilde{\mathbf{g}}_t = \nabla f(\mathbf{x}_t) + \boldsymbol{\xi}_t, \qquad
+    \boldsymbol{\xi}_t \sim \mathcal{N}(\mathbf{0}, \sigma^2 I_d), \qquad
+    \sigma = \frac{\rho \|\nabla f(\mathbf{x}_0)\|_2}{\sqrt{d}},
+\end{equation}
+ensuring $\sqrt{\mathbb{E}[\|\boldsymbol{\xi}_t\|_2^2]} = \rho \|\nabla f(\mathbf{x}_0)\|_2$ across all $d \in \{2, \dots, 100\}$ for $\rho \in \{0, 0.01, 0.05, 0.1, 0.2\}$. We explicitly distinguish this synthetic isotropic noise from the state-dependent, anisotropic mini-batch noise encountered in Section~\ref{sec:ml}~\cite{zhu2019anisotropic}.
+
+\input{tables/table1_benchmarks}
+
+\subsection{Equal-Budget Tuning, Metrics, and Implementation Verification}
+
+All seven optimizers are implemented from scratch in \texttt{float64} for synthetic benchmarks and validated against \texttt{torch.optim} to $\le 10^{-14}$ max absolute error over 10 steps on rotated quadratics and 3D Rosenbrock (implementation sanity check). Every optimizer receives strictly $B = 20$ deterministic hyperparameter configurations (Table~\ref{tab:tuning}), selected exclusively on development/validation splits and evaluated on held-out test initializations/seeds. Analytical optimal GD and Polyak parameters are logged separately as theoretical ceilings and never mixed into the tuned comparison.
+
+Because $\|\nabla f(\mathbf{x}_t)\|_2 < \varepsilon$ confirms only an approximate stationary point (potentially a local minimum or saddle point), every synthetic run is evaluated strictly on exact (noiseless) $f(\mathbf{x}_t)$, normalized relative objective gap $\Delta_{\text{rel}}(\mathbf{x}_t) = (f(\mathbf{x}_t) - f^*)/\max(1, |f^*|)$, exact $\|\nabla f(\mathbf{x}_t)\|_2$, and final Hessian minimum eigenvalue $\lambda_{\min}(H(\mathbf{x}_{\text{final}}))$. Retaining 100\% of diverged or budget-capped runs, we define the \textbf{Stability Rate}:
+\begin{equation}\label{eq:sa}
+    S_A = \frac{N_{\text{success}}}{N_{\text{total}}} \in [0, 1],
+\end{equation}
+where a run succeeds iff it neither diverges nor hits \texttt{NaN} and reaches $\Delta_{\text{rel}} \le \tau$ within $T$ gradient evaluations. We report $S_A$ with 95\% Wilson score confidence intervals alongside censored median/IQR \texttt{grad\_evals} (penalizing failures at $T$) and 95\% bootstrap CIs.
+
+\input{tables/table2_tuning}

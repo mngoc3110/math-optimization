@@ -1,0 +1,89 @@
+% ==============================================================================
+% Section 4: Synthetic Benchmark Results & RQ3 Selection Rule (~3.5 pages)
+% All figures and tables are auto-generated directly from results/raw_logs/*.csv.gz.
+% ==============================================================================
+\section{Synthetic Benchmark Results and Selection Rule}\label{sec:synthetic}
+
+\subsection{Block 1: Coordinate Rotation Sensitivity and Speed--Stability Tradeoff}
+
+% [TODO — Viet phan tich ngan gon ~1-2 doan tu so lieu that Khoi 1 (14,640 runs)]:
+% - GD, Polyak, NAG: exact rotational equivariance (Delta S_A = 0.000, identical 0 vs 45 curves in Fig. 1).
+% - AdaGrad & RMSProp: collapse from S_A=0.46/0.62 at 0 deg -> S_A=0.00 at 30-60 deg (kappa=1000),
+%   recovering symmetrically at 90 deg (Fig. 4).
+% - Rank reversal & Pareto tradeoff: at kappa=1000, theta=45 deg, Polyak converges 3x faster than Adam
+%   (156 vs. 460 grad_evals), yet Adam retains the widest tuning stability (S_A=0.52 vs. Polyak 0.14).
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig1_rotation_2d.pdf}
+    \caption{Block~1 rotation experiment ($\kappa = 100$, fair $B=20$ config selected at $\theta = 0^\circ$): (a)~axis-aligned trajectories ($\theta=0^\circ$); (b)~rotated trajectories ($\theta=45^\circ$, $\tilde{\mathbf{x}}_0 = R_{45^\circ}\mathbf{x}_0$); (c)~log-objective convergence showing exact overlap for GD, Polyak, and NAG versus severe oscillation and slowdown for Adam at $45^\circ$.}
+    \label{fig:rot2d}
+\end{figure}
+
+\subsection{Block 2: High-Dimensional Conditioning, Haar Rotation, and Noise}
+
+% [TODO — Viet phan tich tu Table 3, Fig. 2, va Fig. 3 (212,000 runs)]:
+% - Fig. 2 (LR x kappa, d=50, Haar Q, rho=0): sharp slope -1 cliff for GD/Polyak/NAG matching
+%   log(eta_max) = log c - log kappa; RMSProp collapses completely for kappa >= 300; Adam maintains
+%   widest noiseless stability (mean S_A = 0.80).
+% - Fig. 3 (LR x rho, d=50, kappa=100, Haar Q, uniform tau=1e-2) & Table 3: MAJOR RANK REVERSAL!
+%   For rho >= 0.05, Adam drops to LAST PLACE in S_A (0.305 -> 0.210 -> 0.090 at rho=0.05, 0.10, 0.20)
+%   because coordinate normalization preserves O(eta) noise floor near x*. Conversely, AdaGrad rises to
+%   #1 at rho=0.20 (S_A=0.165, 1258.5 evals) via automatic O(1/sqrt(t)) step decay, while vanilla GD
+%   leads at rho=0.10 (S_A=0.280, 428 evals) as high momentum (beta=0.9) amplifies noise variance.
+
+\input{tables/table3_highd_noise}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig2_stability_lr_kappa.pdf}
+    \caption{Stability Map~1 ($\eta \times \kappa$, aligned 20-LR grid, $d=50$, 10 Haar-rotated seeds, $\rho=0$, $\tau=10^{-6}$, $T=3000$). Non-adaptive methods exhibit a crisp log-linear boundary $\eta_{\max} \propto 1/\kappa$, whereas RMSProp degrades severely for $\kappa \ge 300$ under random orthogonal mixing.}
+    \label{fig:map_lr_kappa}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig3_stability_lr_rho.pdf}
+    \caption{Stability Map~2 ($\eta \times \rho$, aligned 20-LR grid, $d=50$, $\kappa=100$, 10 Haar-rotated seeds, uniform $\tau=10^{-2}$, $T=3000$). Adam's stable band collapses sharply for $\rho \ge 0.02$, leaving only one viable LR row at $\rho=0.20$, where AdaGrad and GD retain wider safe bands.}
+    \label{fig:map_lr_rho}
+\end{figure}
+
+\subsection{Block 3: Multi-Initialization Non-Convex Landscapes}
+
+% [TODO — Viet phan tich tu Table 4 va Fig. 4 / Fig. 4b (28,800 runs)]:
+% - Proof that small gradient != global minimum: on Rastrigin (d=2, 10), GD/Polyak/NAG attain 100%
+%   stationary points (H > 0) yet 0% global minima (median gap 86.56 at d=10).
+% - Terrain-dependent winners: AdaGrad achieves ~80x lower median gap on Ackley (0.0497 vs. Adam 3.80-4.25)
+%   and ~2.3-3x lower gap on Rastrigin (28.36 vs. Adam 66.63); conversely, Adam (S_A=1.00 / 0.85),
+%   NAG (0.95 / 0.80), and Polyak (1.00 / 0.75) dominate curved Rosenbrock valleys, and Adam attains
+%   0.85 global success on 2D Styblinski-Tang by escaping suboptimal quadrants.
+
+\input{tables/table4_nonconvex}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig4_rotation_theta_kappa.pdf}
+    \caption{Stability Map~3 ($\theta \times \kappa$, $d=2$, equal budget $B=20$, $\tau=10^{-6}$, $T=2000$). Top row confirms exact rotational equivariance ($\Delta S_A = 0$); bottom row exposes severe off-diagonal collapse at $\theta \in [30^\circ, 60^\circ]$ for AdaGrad and RMSProp, mitigated partially by Adam's first moment.}
+    \label{fig:map_theta_kappa}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig4b_pareto_regimes.pdf}
+    \caption{Regime-dependent Pareto tradeoff between stability ($S_A$) and held-out convergence speed (\texttt{grad\_evals}, top-left ideal) across four regimes: (a)~axis-aligned high-$\kappa$, (b)~Haar-rotated high-$\kappa$, (c)~strong Gaussian noise ($\rho=0.10$), and (d)~non-convex suite average.}
+    \label{fig:pareto}
+\end{figure}
+
+\subsection{RQ3: Local-Probe Selection Rule and Independent Held-Out Validation}
+
+% [TODO — Mo ta ngan gon 4 nhanh cay quyet dinh cua `select_optimizer_rule` (hieu chuan tren Dev)
+% va phan tich Table~\ref{tab:rq3_heldout} tren 12 bai toan hoan toan moi (29,040 runs)]:
+% - Cheap local probes at x_0: empirical noise ratio rho_hat (5 queries), Hessian off-diagonal coupling
+%   gamma_off, local curvature spread kappa_hat, non-convexity & directional multimodality score.
+% - Calibrated strictly on Blocks 1-3 Dev splits; tested on 12 UNSEEN held-out tasks (H01-H12),
+%   including intermediate dims (d=20..80), unseen kappa/rho, and Haar-rotated Rastrigin/Ackley (d=5).
+% - Key result: matches Full 6-Opt Grid (120 configs) on 11/12 unseen tasks at 6x lower budget (20 configs),
+%   raising mean S_A from 0.685 (Tuned Adam) to 0.786 (+10.1%), 1.94x geomean speedup, and cutting
+%   non-convex relative gap by 2.74x (12.331 -> 4.494; e.g., 160x reduction on rotated Ackley d=5).
+
+\input{tables/table4b_rq3_heldout}
