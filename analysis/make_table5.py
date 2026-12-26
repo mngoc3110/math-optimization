@@ -18,12 +18,18 @@ TAB_DIR = ROOT / "results" / "tables"
 def build_table5() -> pd.DataFrame:
     frames: List[pd.DataFrame] = []
 
+    opt_order = ["gd", "polyak", "nag", "adagrad", "rmsprop", "adam", "adamw", "adam_default"]
+    opt_rank = {o: i for i, o in enumerate(opt_order)}
+
     p4a = TAB_DIR / "block4a_logreg_summary.csv"
     if p4a.exists():
         df4a = pd.read_csv(p4a)
+        ds_clean = {"breast_cancer": "Cancer", "digits": "Digits"}
         df4a["task_group"] = df4a.apply(
-            lambda r: f"LogReg-{r['dataset']} ({'XQ' if r['rotated'] else 'X'})", axis=1
+            lambda r: f"LogReg-{ds_clean.get(r['dataset'], r['dataset'])} ({'XQ' if r['rotated'] else 'X'})", axis=1
         )
+        df4a["_orank"] = df4a["optimizer"].map(lambda o: opt_rank.get(o, 99))
+        df4a = df4a.sort_values(["dataset", "rotated", "_orank"]).drop(columns=["_orank"])
         frames.append(
             df4a[
                 [

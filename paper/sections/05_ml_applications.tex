@@ -46,43 +46,51 @@ To verify whether coordinate rotation sensitivity transfers directly to real tab
 
 % ------------------------------------------------------------------------------
 % CÂU HỎI GỢI Ý TỰ VIẾT MỤC 5.2 (~2–3 đoạn văn, 220–280 từ)
-% Lưu ý: Điền số liệu sau khi giải nén `block4_gpu_results.zip` và chạy:
-%        python3 analysis/make_table5.py && python3 analysis/export_latex_tables.py
-% Gọi Bảng: Table~\ref{tab:ml_results}
+% ĐÃ ĐỦ 100% SỐ LIỆU THẬT TỪ KAGGLE DUAL-GPU (Table~\ref{tab:ml_results})!
 %
 % [Q5.3 — Giao thức công bằng trên Deep Learning (1 đoạn ngắn 3–4 câu)]:
-%        - Bạn đánh giá trên 3 bài toán thực tế tăng dần độ phức tạp nào?
-%          (i)   Block 4b: 2-Layer MLP trên MNIST & Fashion-MNIST;
-%          (ii)  Block 4c: Small CNN trên CIFAR-10 (dùng chung CosineAnnealingLR + augmentation);
+%        - Bạn đánh giá trên 3 bài toán thực tế tăng dần độ phức tạp kiến trúc nào?
+%          (i)   Block 4b: 2-Layer MLP trên MNIST & Fashion-MNIST (rho_hat ~ 0.62);
+%          (ii)  Block 4c: Small CNN trên CIFAR-10 (CosineAnnealingLR + augmentation, rho_hat = 1.658);
 %          (iii) Block 4d: Case Study tầng 2 MoTIFTemporalHead (DiagonalTemporalAttention
-%                với hàm mất mát kết hợp CE + 0.5*EMD + 1e-3*L1) từ dự án EngageCLIP-Concept.
-%        - Kỷ luật so sánh công bằng được đảm bảo ra sao?
-%          (7 optimizers + Default Adam lr=1e-3; cùng B=20 cấu hình chọn chặt trên Validation Loss;
-%           5 shared seeds giống hệt split, thứ tự batch, và trọng số khởi tạo.)
+%                + hàm mất mát kết hợp CE + 0.5*EMD + 1e-3*L1) từ dự án EngageCLIP-Concept.
+%        - Kỷ luật so sánh công bằng: 7 optimizers + Default Adam (lr=1e-3); B=20 chọn chặt
+%          trên Validation Loss; 5 shared seeds giống hệt split, thứ tự batch, trọng số khởi tạo.
 %
-% [Q5.4 — Đọc Table~\ref{tab:ml_results} theo ĐÚNG 3 TRỤC ĐỘC LẬP]:
-%        (1) Trục Tối ưu hóa (Train Loss): Thuật toán nào giảm train loss sâu nhất trên MLP,
-%            CNN, và MoTIF?
-%        (2) Trục Độ ổn định dải siêu tham số (Grid S_A): So với Default Adam (lr=1e-3),
-%            các phương pháp tuned và nhóm Momentum vs. Adaptive có dải S_A rộng hẹp thế nào?
-%            Nhất là khi đo tỷ số nhiễu mini-batch ban đầu \hat{\rho} (ví dụ MNIST ~0.62,
-%            CIFAR-10 ~1.30 — cao hơn nhiều so với nhiễu tổng hợp Khối 2!).
-%        (3) Trục Tổng quát hóa (Held-out Test Accuracy \pm SD): Thuật toán giảm train loss
-%            nhanh nhất CÓ PHẢI lúc nào cũng cho Test Accuracy cao nhất không?
-%            (So sánh đặc biệt: SGD/Momentum vs. Adam vs. AdamW trên CIFAR-10 CNN!)
+% [Q5.4 — Đọc Table~\ref{tab:ml_results} theo ĐÚNG 3 TRỤC ĐỘC LẬP (số thật 100%)]:
+%        (1) Trục Độ ổn định dải siêu tham số (Grid S_A):
+%            -> AdamW ĐỨNG #1 về độ rộng dải ổn định trên CẢ 4 bài toán nơ-ron:
+%               MNIST (0.40), Fashion-MNIST (0.60), CIFAR-10 CNN (0.55), và MoTIF (0.50)!
+%            -> Ngược lại, GD thuần luôn có S_A hẹp nhất (0.15–0.25).
+%        (2) Trục Tối ưu hóa (Train Loss) vs. Tổng quát hóa (Held-out Test Acc +- SD):
+%            -> Kiến trúc thị giác thuần / MLP sạch (MNIST & CIFAR-10 CNN): nhóm Momentum
+%               THẮNG ÁP ĐẢO về độ chính xác:
+%               + MNIST: NAG đạt 98.20% +- 0.03% (Train Loss 0.0014), vượt Adam (97.97%).
+%               + CIFAR-10 CNN: NAG đạt 87.31% +- 0.17% (Train Loss 0.2655) và Polyak 86.94%,
+%                 vượt Adam (86.70%) và vượt AdamW (85.82%) tới +1.49% dù AdamW có S_A cao hơn
+%                 (0.55 vs 0.35)! -> Bằng chứng đanh thép tách bạch S_A vs Generalization!
+%            -> Kiến trúc chú ý đa thành phần (MoTIFTemporalHead) & Fashion-MNIST:
+%               nhóm Adaptive ĐẢO NGƯỢC THẮNG THẾ:
+%               + Fashion-MNIST: Tuned Adam dẫn đầu 88.71% +- 0.18% (Train Loss 0.1855).
+%               + MoTIF Attention Head: AdamW đạt cao nhất 69.44% +- 3.90% (S_A = 0.50) và
+%                 Tuned Adam đạt 69.22% (Train Loss thấp nhất 0.8711), vượt NAG (67.22%) > 2%!
+%        (3) Phá vỡ ngộ nhận "dùng mặc định Default Adam (lr=1e-3)":
+%            -> Default Adam thua -3.85% trên CIFAR-10 (83.46% vs NAG 87.31%, đứng CHÓT bảng!)
+%               và sụp đổ -15.88% trên MoTIF (53.56%, S_A = 0.00 vs AdamW 69.44%)!
 %
 % [Q5.5 — Đánh giá trung thực sự chuyển giao của Quy tắc chọn RQ3 lên ML thật]:
-%        - Những dự đoán nào từ Bản đồ tổng hợp (Khối 1–3) CHUYỂN GIAO ĐÚNG sang MLP/CNN/MoTIF
-%          (ví dụ: lợi thế ổn định của nhóm adaptive/AdamW trên kiến trúc có attention/đa thành phần
-%          như MoTIF, hay sức mạnh của SGD/Momentum trên CNN được tuning cẩn thận)?
-%        - Những điểm nào KHÁC BIỆT giữa bài toán tổng hợp và Deep Learning thật, và tại sao?
-%          (Gợi ý: nhiễu mini-batch dị hướng & phụ thuộc trạng thái \cite{zhu2019anisotropic},
-%           vai trò của weight decay tách rời ở AdamW \cite{loshchilov2019decoupled}, và hiện tượng
-%           implicit bias ảnh hưởng lên generalization chứ không chỉ train loss!)
+%        - Điểm chuyển giao ĐÚNG: (a) Không có optimizer thống trị tuyệt đối (Momentum thắng CNN/MNIST,
+%          Adaptive thắng Attention MoTIF/Fashion-MNIST); (b) Đánh đổi Pareto giữa S_A (AdamW) và
+%          hiệu năng đỉnh (NAG trên CNN) lặp lại đúng tinh thần Bản đồ ổn định; (c) B=20 tuning
+%          vượt xa Default Adam.
+%        - Điểm KHÁC BIỆT cần nói trung thực: Trên mạng sâu có nhiễu mini-batch dị hướng
+%          (\cite{zhu2019anisotropic}, rho_hat = 1.658) và weight decay tách rời (\cite{loshchilov2019decoupled}),
+%          AdamW hưởng lợi lớn về S_A và tổng quát hóa trên attention — khác với chế độ nhiễu Gaussian
+%          đẳng hướng ở Khối 2 (nơi AdaGrad thắng).
 %
 % BẪY PHẢN BIỆN CẦN TRÁNH:
-%   - TUYỆT ĐỐI KHÔNG suy diễn "train loss thấp hơn => generalization tốt hơn"!
-%   - Phải báo cáo trung thực cả những chỗ quy tắc RQ3 tổng hợp gặp giới hạn trên Deep Learning.
+%   - TUYỆT ĐỐI KHÔNG suy diễn "train loss thấp hơn => test accuracy cao hơn"
+%     (ví dụ trên MoTIF: Adam train loss 0.8711 thấp hơn AdamW 0.8885 nhưng AdamW test acc cao hơn!).
 % ------------------------------------------------------------------------------
 % >>> VIẾT NỘI DUNG MỤC 5.2 CỦA BẠN NGAY DƯỚI DÒNG NÀY <<<
 
