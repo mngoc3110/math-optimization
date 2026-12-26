@@ -1,0 +1,45 @@
+# ==============================================================================
+# CITA Conference Paper — Experiment Specifications (Blocks 1 -> 4)
+# ==============================================================================
+
+global:
+  master_seed: 2026
+  dtype: float64
+  diverge_x_norm: 1.0e6
+  diverge_f_abs: 1.0e12
+
+block1_rotation_2d:
+  optimizers: [gd, polyak, nag, adagrad, rmsprop, adam]
+  thetas_deg: [0, 15, 30, 45, 60, 90]
+  kappas: [1, 10, 100, 1000]
+  n_inits: 5
+  init_norm: 1.0
+  budget_T: 2000
+  tau: 1.0e-6
+  rho: 0.0
+  fig1_showcase:
+    kappa: 100
+    theta_compare: [0, 45]
+    x0_base: [0.8, 0.6]  # ||x0||_2 = 1.0 exactly
+    max_steps_plot: 150
+
+block2_highd_noise:
+  optimizers: [gd, polyak, nag, adagrad, rmsprop, adam]
+  dims: [2, 10, 50, 100]
+  kappas: [1, 10, 100, 1000]
+  rhos: [0.0, 0.01, 0.05, 0.1, 0.2]
+  rotations: [false, true]
+  n_seeds: 10
+  init_norm: 1.0
+  budget_T: 3000
+  tau_noiseless: 1.0e-6
+  tau_noisy: 1.0e-2
+
+block3_nonconvex:
+  optimizers: [gd, polyak, nag, adagrad, rmsprop, adam]
+  functions: [rosenbrock, rastrigin, ackley, styblinski_tang]
+  dims: [2, 10]
+  n_inits: 30
+  budget_T: 5000
+  tau_global: 1.0e-4
+  grad_stationary_tol: 1.0e-4

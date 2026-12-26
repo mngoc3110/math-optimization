@@ -1,0 +1,7 @@
+family,dims,kappa_or_hessian,init_domain,x_star,f_star,convexity,primary_challenge
+Rotated Quadratic 2D (Block 1),2,"kappa in {1, 10, 100, 1000}; theta in {0..90 deg}",||x_0||_2 = 1 (5 rotated inits),0,0,Strongly convex,Exact coordinate rotation equivariance test
+High-Dim Quadratic (Block 2),"2, 10, 50, 100","log-spaced kappa in {1, 10, 100, 1000}; Q in {I, Haar}",||x_0||_2 = 1 (10 paired CRN seeds),0,0,Strongly convex,"High-d scaling, Haar mixing & isotropic noise rho"
+Rosenbrock (1960),"2, 10",State-dependent H(x); kappa(H(x*))~2508 (d=2),"[-2, 2]^d (30 shared uniform inits)","(1, ..., 1)",0,Non-convex,Curved narrow banana valley (continuously rotating axes)
+Rastrigin (1974 / 1991),"2, 10",State-dependent H(x); H(0)=(2+40 pi^2)I,"[-5.12, 5.12]^d (30 shared uniform inits)",0,0,Non-convex,Dense periodic local minima (stationary != global)
+Ackley (1987),"2, 10",Nearly flat outer plateau; sharp cusp at 0,"[-5, 5]^d (30 shared uniform inits)",0,0,Non-convex,Flat outer gradient plateau + rippled funnel
+Styblinski-Tang (1990),"2, 10","Separable; 3^d stationary points, 2^d minima","[-5, 5]^d (30 shared uniform inits)","(-2.9035, ..., -2.9035)",-39.1662 * d,Non-convex,Asymmetric basins & saddle points (1 global / 2^d minima)

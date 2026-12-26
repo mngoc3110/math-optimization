@@ -1,0 +1,21 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Uncompressed raw CSV logs (tracked cleanly as lossless .csv.gz instead!)
+results/raw_logs/*.csv
+
+# Third-party reference PDFs (kept locally; DOIs/URLs documented in references/README.md)
+references/*.pdf
+
+# Scratch & temp files
+*.tmp
+*.log

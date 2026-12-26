@@ -1,0 +1,60 @@
+# ==============================================================================
+# CITA Conference Paper — Fair Hyperparameter Grids (Table 2 Source of Truth)
+# Paper: Geometry and Noise-Aware Analysis of First-Order Optimization Methods
+# ==============================================================================
+
+# Protocol A: Aligned 20-LR Sweep (used for Stability Heatmaps: LR x kappa, LR x rho)
+# Every optimizer is evaluated on the exact same 20 log-spaced learning rates
+# with standard canonical defaults so heatmap rows align 1-to-1.
+aligned_lr_sweep:
+  num_lrs: 20
+  lr_min: 1.0e-4
+  lr_max: 3.1622776601683795  # 10^0.5
+  defaults:
+    gd: {}
+    polyak: {beta: 0.9}
+    nag: {beta: 0.9}
+    adagrad: {eps: 1.0e-8}
+    rmsprop: {beta2: 0.999, eps: 1.0e-8}
+    adam: {beta1: 0.9, beta2: 0.999, eps: 1.0e-8}
+
+# Protocol B: Equal-Budget 20-Configuration Tuning (B = 20 trials / optimizer)
+# Matches MLCommons AlgoPerf external-tuning 20-trial fairness discipline.
+# Every optimizer receives strictly 20 deterministic configurations.
+equal_budget_tuning:
+  budget_per_optimizer: 20
+  lr_min_synthetic: 1.0e-4
+  lr_max_synthetic: 3.1622776601683795  # 10^0.5
+  optimizers:
+    gd:
+      n_lr: 20
+      secondary_grid: [{}]
+    polyak:
+      n_lr: 10
+      secondary_grid:
+        - {beta: 0.5}
+        - {beta: 0.9}
+    nag:
+      n_lr: 10
+      secondary_grid:
+        - {beta: 0.5}
+        - {beta: 0.9}
+    adagrad:
+      n_lr: 20
+      secondary_grid:
+        - {eps: 1.0e-8}
+    rmsprop:
+      n_lr: 10
+      secondary_grid:
+        - {beta2: 0.9, eps: 1.0e-8}
+        - {beta2: 0.999, eps: 1.0e-8}
+    adam:
+      n_lr: 10
+      secondary_grid:
+        - {beta1: 0.9, beta2: 0.999, eps: 1.0e-8}
+        - {beta1: 0.5, beta2: 0.99, eps: 1.0e-8}
+    adamw:
+      n_lr: 10
+      secondary_grid:
+        - {beta1: 0.9, beta2: 0.999, eps: 1.0e-8, weight_decay: 1.0e-4}
+        - {beta1: 0.9, beta2: 0.999, eps: 1.0e-8, weight_decay: 1.0e-2}

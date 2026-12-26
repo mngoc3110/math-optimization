@@ -1,0 +1,8 @@
+optimizer,lr_grid,secondary_grid,total_configs_B,selection_split,scope
+gd,"20 log-spaced in [1e-04, 3.16]",[{}],20,Dev inits/seeds only (Test strictly held out),Blocks 1-4
+polyak,"10 log-spaced in [1e-04, 3.16]","[{'beta': 0.5}, {'beta': 0.9}]",20,Dev inits/seeds only (Test strictly held out),Blocks 1-4
+nag,"10 log-spaced in [1e-04, 3.16]","[{'beta': 0.5}, {'beta': 0.9}]",20,Dev inits/seeds only (Test strictly held out),Blocks 1-4
+adagrad,"20 log-spaced in [1e-04, 3.16]",[{'eps': 1e-08}],20,Dev inits/seeds only (Test strictly held out),Blocks 1-4
+rmsprop,"10 log-spaced in [1e-04, 3.16]","[{'beta2': 0.9, 'eps': 1e-08}, {'beta2': 0.999, 'eps': 1e-08}]",20,Dev inits/seeds only (Test strictly held out),Blocks 1-4
+adam,"10 log-spaced in [1e-04, 3.16]","[{'beta1': 0.9, 'beta2': 0.999, 'eps': 1e-08}, {'beta1': 0.5, 'beta2': 0.99, 'eps': 1e-08}]",20,Dev inits/seeds only (Test strictly held out),Blocks 1-4
+adamw,"10 log-spaced in [1e-04, 3.16]","[{'beta1': 0.9, 'beta2': 0.999, 'eps': 1e-08, 'weight_decay': 0.0001}, {'beta1': 0.9, 'beta2': 0.999, 'eps': 1e-08, 'weight_decay': 0.01}]",20,Dev inits/seeds only (Test strictly held out),Block 4 (ML with weight decay)
