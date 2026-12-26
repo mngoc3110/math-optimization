@@ -39,9 +39,17 @@ math-optimization/
 ├── experiments/
 │   ├── run_block1_rotation.py        # Block 1: 2D rotation (theta x kappa) -> Fig. 1 & Fig. 4
 │   ├── run_block2_highd_noise.py     # Block 2: High-d (d->100), Haar Q, noise rho -> Table 3, Fig. 2–3
-│   └── run_block3_nonconvex.py       # Block 3: 4 non-convex benchmarks (30 inits) -> Tables 1, 2, 4, Fig. 4b
+│   ├── run_block3_nonconvex.py       # Block 3: 4 non-convex benchmarks (30 inits) -> Tables 1, 2, 4, Fig. 4b
+│   └── block4_ml/                    # Block 4: Real Machine Learning Benchmarks (-> Table 5)
+│       ├── ml_common.py              #   Shared PyTorch B=20 trainer, local rho_hat probe, Val selection
+│       ├── exp4a_logreg_rot.py       #   4a) UCI Breast Cancer & Digits L2 LogReg + Haar rotation X->XQ
+│       ├── exp4b_mlp_mnist.py        #   4b) 2-Layer MLP on MNIST & Fashion-MNIST (7 opt, 5 seeds)
+│       ├── exp4c_cnn_cifar10.py      #   4c) Small CNN on CIFAR-10 (7 opt, 5 seeds, CosineLR)
+│       ├── exp4d_motif_case.py       #   4d) EngageCLIP-Concept Stage-2 MoTIFTemporalHead (CE+EMD+L1)
+│       └── Run_Block4_GPU_Kaggle_Colab.ipynb  # Ready-to-run Kaggle / Google Colab GPU notebook
 ├── analysis/
-│   └── selection_rule.py             # RQ3: Local-probe selection rule + 12 unseen held-out tasks
+│   ├── selection_rule.py             # RQ3: Local-probe selection rule + 12 unseen held-out tasks
+│   └── make_table5.py                # Consolidates Block 4a–4d CSVs into Paper Table 5
 ├── results/
 │   ├── raw_logs/*.csv.gz             # Complete lossless raw logs (~283k runs, incl. all failures)
 │   ├── tables/                       # Curated Tables 1–4 + RQ3 held-out validation CSVs
@@ -82,13 +90,22 @@ python3 experiments/run_block3_nonconvex.py
 
 # RQ3: Independent Held-Out Validation on 12 Unseen Synthetic Tasks (29,040 runs)
 python3 analysis/selection_rule.py
+
+# Block 4a: L2 Logistic Regression under Orthogonal Feature Rotation (2 UCI datasets, 2,800 runs, CPU)
+python3 experiments/block4_ml/exp4a_logreg_rot.py
+
+# Block 4b–4d (Run on Kaggle / Google Colab T4/P100 GPU — or open Run_Block4_GPU_Kaggle_Colab.ipynb):
+python3 experiments/block4_ml/exp4b_mlp_mnist.py --dataset both
+python3 experiments/block4_ml/exp4c_cnn_cifar10.py
+python3 experiments/block4_ml/exp4d_motif_case.py --cache_path /path/to/stage2_concepts.npz  # or omit for UCI temporal proxy
+python3 analysis/make_table5.py
 ```
 
-*(Append `--reanalyze` to Block 1–3 scripts to regenerate tables and figures directly from archived `results/raw_logs/*.csv.gz` in seconds.)*
+*(Append `--reanalyze` to Block 1–3 and 4a scripts to regenerate tables and figures directly from archived `results/raw_logs/*.csv.gz` in seconds. Append `--smoke` to Block 4b–4d for a fast sanity run.)*
 
 ---
 
-## Summary of Completed Results (Blocks 1–3 & RQ3)
+## Summary of Completed Results (Blocks 1–4a & RQ3)
 
 | Experiment Block | Total Logged Runs | Key Headline Finding |
 | :--- | :---: | :--- |
@@ -96,4 +113,5 @@ python3 analysis/selection_rule.py
 | **Block 2 (High-$d$ & Noise)** | 212,000 | Under Gaussian noise ($\rho \ge 0.05$, $d=50$, Haar $Q$), Adam drops to **last place** in $S_A$ (`0.305` → `0.090`), while **AdaGrad** (`0.470` → `0.165`) and **GD** (`0.280` at $\rho=0.10$) dominate via automatic $1/\sqrt{t}$ damping and lower variance. |
 | **Block 3 (4 Non-Convex)** | 28,800 | Separates stationary attainment from global attainment: GD/Polyak/NAG reach `100%` stationary points on Rastrigin with `0%` global optima; AdaGrad cuts Ackley/Rastrigin gap by `2.3x–80x`; Adam leads on Rosenbrock & 2D Styblinski–Tang. |
 | **RQ3 (12 Unseen Tasks)** | 29,040 | Local-probe selection rule matches Full 6-Optimizer Grid (`120` configs) on **11/12 unseen tasks** at **$6\times$ lower tuning cost** (`20` configs): Mean $S_A = 0.786$ vs. Tuned Adam `0.685` (+10.1%), **$1.94\times$ faster** geomean, **$2.74\times$ lower** non-convex gap. |
-| **Block 4 (Real ML — Next)** | *Upcoming (GPU)* | Logistic Regression ($L_2$ feature rotation $X \mapsto XQ$), MLP (MNIST/Fashion-MNIST), Small CNN (CIFAR-10), and Stage-2 `MoTIF` (`EngageCLIP-Concept`) case study over $\ge 5$ seeds. |
+| **Block 4a (UCI Rotated LogReg)** | 2,800 | Exact real-data $L_2$ rotation equivariance for GD/Polyak/NAG ($\max|\Delta\mathcal{L}| \le 8.88\times 10^{-16}$), while Adam (`32 -> 71` evals, $2.2\times$ slower) and RMSProp (`20 -> 53` evals, $2.65\times$ slower) degrade sharply on rotated Optical Digits ($p=64$). |
+| **Block 4b–4d (Deep ML — GPU Ready)** | *Run via Notebook* | Scripts & Kaggle/Colab notebook (`Run_Block4_GPU_Kaggle_Colab.ipynb`) smoke-tested & ready for MNIST/Fashion-MNIST MLP, CIFAR-10 CNN, and `EngageCLIP-Concept` Stage-2 `MoTIFTemporalHead`. |
