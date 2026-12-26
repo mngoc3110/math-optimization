@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 import numpy as np
@@ -90,25 +91,31 @@ def _load_mnist_family(
     from torchvision import datasets, transforms
 
     if dataset == "mnist":
-        tf = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.1307,), (0.3081,))])
-        ds_full = datasets.MNIST(root=str(data_dir), train=True, download=True, transform=tf)
-        ds_test = datasets.MNIST(root=str(data_dir), train=False, download=True, transform=tf)
+        ds_full = datasets.MNIST(root=str(data_dir), train=True, download=True)
+        ds_test = datasets.MNIST(root=str(data_dir), train=False, download=True)
+        mean_v, std_v = 0.1307, 0.3081
     elif dataset == "fashion_mnist":
-        tf = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.2860,), (0.3530,))])
-        ds_full = datasets.FashionMNIST(root=str(data_dir), train=True, download=True, transform=tf)
-        ds_test = datasets.FashionMNIST(root=str(data_dir), train=False, download=True, transform=tf)
+        ds_full = datasets.FashionMNIST(root=str(data_dir), train=True, download=True)
+        ds_test = datasets.FashionMNIST(root=str(data_dir), train=False, download=True)
+        mean_v, std_v = 0.2860, 0.3530
     else:
         raise ValueError(f"Unknown dataset: {dataset!r}")
 
+    # Pre-normalize raw uint8 tensors in memory once (eliminates PIL DataLoader CPU bottleneck -> ~8x faster!)
+    X_all = ((ds_full.data.float() / 255.0 - mean_v) / std_v).unsqueeze(1)
+    y_all = ds_full.targets.long()
+    X_te = ((ds_test.data.float() / 255.0 - mean_v) / std_v).unsqueeze(1)
+    y_te = ds_test.targets.long()
+
     rng = np.random.default_rng(2026)  # Fixed canonical 50k/10k train/val split across all runs
-    perm = rng.permutation(len(ds_full))
-    tr_idx, va_idx = perm[:50000].tolist(), perm[50000:].tolist()
+    perm = rng.permutation(len(X_all))
+    tr_idx, va_idx = perm[:50000], perm[50000:]
 
     g = torch.Generator().manual_seed(seed)
     return (
-        DataLoader(Subset(ds_full, tr_idx), batch_size=batch_size, shuffle=True, generator=g),
-        DataLoader(Subset(ds_full, va_idx), batch_size=512, shuffle=False),
-        DataLoader(ds_test, batch_size=512, shuffle=False),
+        DataLoader(TensorDataset(X_all[tr_idx], y_all[tr_idx]), batch_size=batch_size, shuffle=True, generator=g),
+        DataLoader(TensorDataset(X_all[va_idx], y_all[va_idx]), batch_size=1024, shuffle=False),
+        DataLoader(TensorDataset(X_te, y_te), batch_size=1024, shuffle=False),
     )
 
 
@@ -137,10 +144,13 @@ def run_mlp_dataset(
     init_model = TwoLayerMLP().to(device)
     init_state_0 = {k: v.detach().cpu().clone() for k, v in init_model.state_dict().items()}
     rho_hat = probe_minibatch_noise_ratio(init_model, tr_l0, _mlp_loss_fn, device, m_batches=5)
-    print(f"[Block 4b | {dataset}] Device={device} | Initial mini-batch rho_hat={rho_hat:.3f}")
+    print(f"[Block 4b | {dataset}] Device={device} | Initial mini-batch rho_hat={rho_hat:.3f}", flush=True)
 
     tune_recs: List[Dict[str, Any]] = []
-    for opt_name in ALL_7_OPTIMIZERS:
+    t_tune_start = time.perf_counter()
+    for oi, opt_name in enumerate(ALL_7_OPTIMIZERS, start=1):
+        t_o = time.perf_counter()
+        opt_recs = []
         for cfg in cfg_map[opt_name]:
             r = train_one_ml_run(
                 model_builder=TwoLayerMLP,
@@ -156,16 +166,28 @@ def run_mlp_dataset(
                 seed=2026,
                 meta={"block": "block4b_mlp", "phase": "tune", "dataset": dataset, "rho_hat": rho_hat},
             )
+            opt_recs.append(r)
             tune_recs.append(r)
+        df_o = pd.DataFrame(opt_recs)
+        best_va = float(df_o["val_acc"].max()) if np.any(np.isfinite(df_o["val_acc"])) else 0.0
+        sa_o = float(df_o["converged"].mean())
+        elapsed_o = time.perf_counter() - t_o
+        eta_s = (time.perf_counter() - t_tune_start) / oi * (len(ALL_7_OPTIMIZERS) - oi)
+        print(
+            f"  [Tune {oi}/{len(ALL_7_OPTIMIZERS)} | {dataset}] {opt_name:8s} ({len(opt_recs)} cfgs) "
+            f"done in {elapsed_o:5.1f}s | S_A={sa_o:.2f} | best_val_acc={best_va:.4f} | ETA={eta_s:4.0f}s",
+            flush=True,
+        )
 
     df_tune = pd.DataFrame(tune_recs)
     best_cids = select_best_val_configs(df_tune)
-    print(f"[Block 4b | {dataset}] Val-selected best config_ids: {best_cids}")
+    print(f"[Block 4b | {dataset}] Val-selected best config_ids: {best_cids}", flush=True)
 
     # Phase 2: 5-seed evaluation of each Val-selected config + Default Adam (lr=1e-3, wd=0)
     default_adam = MLOptConfig("adam", config_id=-2, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, weight_decay=0.0)
     eval_recs: List[Dict[str, Any]] = []
     for s_idx in range(n_seeds):
+        t_s = time.perf_counter()
         seed = 2026 + s_idx
         tr_l, va_l, te_l = _load_mnist_family(dataset, data_dir, batch_size, seed=seed, smoke=smoke)
         set_all_seeds(seed)
@@ -197,6 +219,10 @@ def run_mlp_dataset(
                 },
             )
             eval_recs.append(r)
+        print(
+            f"  [Eval Seed {s_idx+1}/{n_seeds} | {dataset}] 8 runs done in {time.perf_counter()-t_s:5.1f}s",
+            flush=True,
+        )
 
     df_eval = pd.DataFrame(eval_recs)
     df_all = pd.concat([df_tune, df_eval], ignore_index=True)

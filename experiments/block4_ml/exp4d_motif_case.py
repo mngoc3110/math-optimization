@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 import numpy as np
@@ -218,10 +219,13 @@ def main() -> None:
     m0 = _builder().to(device)
     init_state_0 = {k: v.detach().cpu().clone() for k, v in m0.state_dict().items()}
     rho_hat = probe_minibatch_noise_ratio(m0, tr_l0, loss_fn, device, m_batches=5)
-    print(f"[Block 4d | {dlabel}] C={n_concepts}, K={n_classes}, Device={device}, rho_hat={rho_hat:.3f}")
+    print(f"[Block 4d | {dlabel}] C={n_concepts}, K={n_classes}, Device={device}, rho_hat={rho_hat:.3f}", flush=True)
 
     tune_recs: List[Dict[str, Any]] = []
-    for opt_name in ALL_7_OPTIMIZERS:
+    t_tune_start = time.perf_counter()
+    for oi, opt_name in enumerate(ALL_7_OPTIMIZERS, start=1):
+        t_o = time.perf_counter()
+        opt_recs = []
         for cfg in cfg_map[opt_name]:
             r = train_one_ml_run(
                 model_builder=_builder,
@@ -237,15 +241,27 @@ def main() -> None:
                 seed=2026,
                 meta={"block": "block4d_motif", "phase": "tune", "dataset": dlabel, "rho_hat": rho_hat},
             )
+            opt_recs.append(r)
             tune_recs.append(r)
+        df_o = pd.DataFrame(opt_recs)
+        best_va = float(df_o["val_acc"].max()) if np.any(np.isfinite(df_o["val_acc"])) else 0.0
+        sa_o = float(df_o["converged"].mean())
+        elapsed_o = time.perf_counter() - t_o
+        eta_s = (time.perf_counter() - t_tune_start) / oi * (len(ALL_7_OPTIMIZERS) - oi)
+        print(
+            f"  [Tune {oi}/{len(ALL_7_OPTIMIZERS)} | {dlabel}] {opt_name:8s} ({len(opt_recs)} cfgs) "
+            f"done in {elapsed_o:5.1f}s | S_A={sa_o:.2f} | best_val_acc={best_va:.4f} | ETA={eta_s:4.0f}s",
+            flush=True,
+        )
 
     df_tune = pd.DataFrame(tune_recs)
     best_cids = select_best_val_configs(df_tune)
-    print(f"[Block 4d | {dlabel}] Val-selected best config_ids: {best_cids}")
+    print(f"[Block 4d | {dlabel}] Val-selected best config_ids: {best_cids}", flush=True)
 
     default_adam = MLOptConfig("adam", config_id=-2, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, weight_decay=0.0)
     eval_recs: List[Dict[str, Any]] = []
     for s_idx in range(ns):
+        t_s = time.perf_counter()
         seed = 2026 + s_idx
         tr_l, va_l, te_l, _, _, _ = _load_stage2_tensors(args.cache_path, args.batch_size, seed=seed)
         set_all_seeds(seed)
@@ -271,6 +287,10 @@ def main() -> None:
                 meta={"block": "block4d_motif", "phase": f"eval_{mode_tag}", "dataset": dlabel, "rho_hat": rho_hat},
             )
             eval_recs.append(r)
+        print(
+            f"  [Eval Seed {s_idx+1}/{ns} | {dlabel}] 8 runs done in {time.perf_counter()-t_s:5.1f}s",
+            flush=True,
+        )
 
     df_eval = pd.DataFrame(eval_recs)
     df_all = pd.concat([df_tune, df_eval], ignore_index=True)
