@@ -5,6 +5,7 @@
 \label{tab:ml_results}
 \scriptsize
 \setlength{\tabcolsep}{4.0pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llcccc@{}}
 \toprule
 \textbf{ML Workload} & \textbf{Optimizer} & \textbf{Grid $S_A$} & \textbf{Train Loss} & \textbf{Test Acc (Mean $\pm$ SD)} & \textbf{Wall Time (s)} \\
@@ -41,5 +42,6 @@ LogReg-digits (XQ) & AdaGrad & 0.44 & 0.2568 & 96.17\% $\pm$ 1.45\% & 0.09 \\
  & Polyak & 0.52 & 0.2562 & \textbf{96.33\% $\pm$ 1.28\%} & 0.09 \\
  & RMSProp & 0.44 & 0.2566 & 96.17\% $\pm$ 1.32\% & 0.08 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}

@@ -5,6 +5,7 @@
 \label{tab:highd_noise}
 \scriptsize
 \setlength{\tabcolsep}{3.0pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
 \textbf{Regime} & \textbf{GD} & \textbf{Polyak} & \textbf{NAG} & \textbf{AdaGrad} & \textbf{RMSProp} & \textbf{Adam} \\
@@ -18,5 +19,6 @@ $d\!=\!50, \kappa\!=\!100, \rho\!=\!0.05, Q$ & 0.36 / 142 & 0.35 / 128 & 0.36 / 
 $d\!=\!50, \kappa\!=\!100, \rho\!=\!0.10, Q$ & \textbf{0.28} / 428 & 0.23 / 622 & 0.24 / 613 & 0.27 / 511 & 0.26 / 522 & 0.21 / 919 \\
 $d\!=\!50, \kappa\!=\!100, \rho\!=\!0.20, Q$ & 0.13 / 2086 & 0.10 / 1826 & 0.10 / 1820 & \textbf{0.17} / 1258 & 0.12 / 1446 & 0.09 / 1961 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}

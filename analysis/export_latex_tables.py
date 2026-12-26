@@ -43,6 +43,7 @@ def export_table1() -> None:
 \label{tab:benchmarks}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llllll@{}}
 \toprule
 \textbf{Benchmark Family} & \textbf{$d$} & \textbf{Spectrum / Curvature} & \textbf{Init Domain} & \textbf{$f^*$} & \textbf{Primary Challenge} \\
@@ -54,7 +55,8 @@ Rastrigin~\cite{rastrigin1974systems,muhlenbein1991parallel} & $2,10$ & $H(\math
 Ackley~\cite{ackley1987connectionist} & $2,10$ & Flat outer plateau; sharp cusp at $\mathbf{0}$ & $[-5,5]^d$ (30 inits) & $0$ & Flat plateau + rippled funnel \\
 Styblinski--Tang~\cite{styblinski1990experiments} & $2,10$ & Separable; $3^d$ stationary, $2^d$ minima & $[-5,5]^d$ (30 inits) & $-39.17d$ & Asymmetric basins \& saddles \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 """
     (TAB_OUT / "table1_benchmarks.tex").write_text(tex, encoding="utf-8")
@@ -68,6 +70,7 @@ def export_table2() -> None:
 \label{tab:tuning}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llllc@{}}
 \toprule
 \textbf{Optimizer} & \textbf{LR Grid (log-spaced)} & \textbf{Secondary Grid (Synthetic B1--B3)} & \textbf{Secondary Grid (ML B4)} & \textbf{$B$} \\
@@ -80,7 +83,8 @@ RMSProp & 10 & $\beta_2 \in \{0.9, 0.999\}$ & $\beta_2 \in \{0.9, 0.99\}$, $\lam
 Adam & 10 & $(\beta_1,\beta_2) \in \{(0.9,0.999),(0.5,0.99)\}$ & $\lambda_{\text{wd}} \in \{10^{-4}, 10^{-2}\}$ ($L_2$) & 20 \\
 AdamW (B4 only) & 10 & $\text{---}$ & $\lambda_{\text{wd}} \in \{10^{-4}, 10^{-2}\}$ (decoupled) & 20 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 """
     (TAB_OUT / "table2_tuning.tex").write_text(tex, encoding="utf-8")
@@ -113,6 +117,7 @@ def export_table3() -> None:
         r"\label{tab:highd_noise}",
         r"\scriptsize",
         r"\setlength{\tabcolsep}{3.0pt}",
+        r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}lcccccc@{}}",
         r"\toprule",
         r"\textbf{Regime} & \textbf{GD} & \textbf{Polyak} & \textbf{NAG} & \textbf{AdaGrad} & \textbf{RMSProp} & \textbf{Adam} \\",
@@ -135,7 +140,8 @@ def export_table3() -> None:
 
     lines += [
         r"\bottomrule",
-        r"\end{tabular}",
+        r"\end{tabular}%",
+        r"}",
         r"\end{table}",
         "",
     ]
@@ -226,6 +232,7 @@ def export_table4b_rq3() -> None:
         r"\label{tab:rq3_heldout}",
         r"\scriptsize",
         r"\setlength{\tabcolsep}{4.0pt}",
+        r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}lcccc@{}}",
         r"\toprule",
         r"\textbf{Method} & \textbf{Configs/Task} & \textbf{Mean $S_A$ (12 Tasks)} & \textbf{Geomean Speedup} & \textbf{Non-Convex Gap} \\",
@@ -246,7 +253,8 @@ def export_table4b_rq3() -> None:
             lines.append(f"{name} & {cost} & {sa:.3f} & {sp:.2f}$\\times$ & {ng:.3f} \\\\")
     lines += [
         r"\bottomrule",
-        r"\end{tabular}",
+        r"\end{tabular}%",
+        r"}",
         r"\end{table}",
         "",
     ]
@@ -266,6 +274,7 @@ def export_table5_ml() -> None:
         r"\label{tab:ml_results}",
         r"\scriptsize",
         r"\setlength{\tabcolsep}{4.0pt}",
+        r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}llcccc@{}}",
         r"\toprule",
         r"\textbf{ML Workload} & \textbf{Optimizer} & \textbf{Grid $S_A$} & \textbf{Train Loss} & \textbf{Test Acc (Mean $\pm$ SD)} & \textbf{Wall Time (s)} \\",
@@ -291,7 +300,8 @@ def export_table5_ml() -> None:
 
     lines += [
         r"\bottomrule",
-        r"\end{tabular}",
+        r"\end{tabular}%",
+        r"}",
         r"\end{table}",
         "",
     ]

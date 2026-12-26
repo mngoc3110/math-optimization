@@ -1,8 +1,18 @@
-# Hướng Dẫn Biên Dịch Bộ Template CITA (Springer LNCS/CCIS) Trên Overleaf
+# Hướng Dẫn Biên Dịch Bộ Template CITA (Springer LNCS/CCIS) Trên Máy Mac & Overleaf
 
 Thư mục `paper/` này là **bộ dự án LaTeX độc lập 100%** theo chuẩn chính chủ **Springer LNCS/CCIS** (`llncs.cls` v2.26 + `splncs04.bst`, khổ 1 cột `12.2 cm`, giới hạn **tối đa 12 trang** cho hội nghị **CITA**).
 
-## 1. Cách đưa lên Overleaf chạy ngay trong 30 giây
+## 1. Biên dịch trực tiếp ngay trên máy Mac của bạn (Khuyến nghị — chỉ 1 lệnh!)
+Máy bạn đã cài sẵn **`tectonic`** (`/opt/homebrew/bin/tectonic`), tự động chạy đủ LaTeX + BibTeX + tham chiếu chéo trong **2–3 giây**:
+```bash
+cd /Users/macbook/Desktop/HCMUE/Ths/Math/conference_paper/paper
+tectonic main.tex
+open main.pdf
+```
+- Mỗi lần bạn sửa nội dung trong `sections/01_introduction.tex` $\to$ `06_conclusion.tex`, chỉ cần chạy lại `tectonic main.tex` là `main.pdf` tự cập nhật!
+- *(Mẹo trong VS Code / Cursor / Antigravity)*: cài thêm extension **PDF Preview** để mở `main.pdf` chia đôi màn hình cạnh file `.tex`.
+
+## 2. Cách đưa lên Overleaf (nếu muốn đồng soạn thảo cùng Nam & Hương)
 1. Nén toàn bộ thư mục `conference_paper/paper/` thành file `cita_paper_template.zip`:
    ```bash
    cd /Users/macbook/Desktop/HCMUE/Ths/Math/conference_paper

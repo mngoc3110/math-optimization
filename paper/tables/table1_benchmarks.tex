@@ -5,6 +5,7 @@
 \label{tab:benchmarks}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llllll@{}}
 \toprule
 \textbf{Benchmark Family} & \textbf{$d$} & \textbf{Spectrum / Curvature} & \textbf{Init Domain} & \textbf{$f^*$} & \textbf{Primary Challenge} \\
@@ -16,5 +17,6 @@ Rastrigin~\cite{rastrigin1974systems,muhlenbein1991parallel} & $2,10$ & $H(\math
 Ackley~\cite{ackley1987connectionist} & $2,10$ & Flat outer plateau; sharp cusp at $\mathbf{0}$ & $[-5,5]^d$ (30 inits) & $0$ & Flat plateau + rippled funnel \\
 Styblinski--Tang~\cite{styblinski1990experiments} & $2,10$ & Separable; $3^d$ stationary, $2^d$ minima & $[-5,5]^d$ (30 inits) & $-39.17d$ & Asymmetric basins \& saddles \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}

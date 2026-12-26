@@ -5,6 +5,7 @@
 \label{tab:rq3_heldout}
 \scriptsize
 \setlength{\tabcolsep}{4.0pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 \textbf{Method} & \textbf{Configs/Task} & \textbf{Mean $S_A$ (12 Tasks)} & \textbf{Geomean Speedup} & \textbf{Non-Convex Gap} \\
@@ -15,5 +16,6 @@ Tuned Adam (SBS, B=20) & 20 & 0.685 & 1.00$\times$ & 12.331 \\
 Our Rule --- Stability (B=20) & 20 & 0.780 & 1.08$\times$ & 4.494 \\
 Full 6-Opt Grid (6xB=120) & 120 & 0.786 & 1.96$\times$ & 4.494 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}

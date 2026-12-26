@@ -5,6 +5,7 @@
 \label{tab:tuning}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llllc@{}}
 \toprule
 \textbf{Optimizer} & \textbf{LR Grid (log-spaced)} & \textbf{Secondary Grid (Synthetic B1--B3)} & \textbf{Secondary Grid (ML B4)} & \textbf{$B$} \\
@@ -17,5 +18,6 @@ RMSProp & 10 & $\beta_2 \in \{0.9, 0.999\}$ & $\beta_2 \in \{0.9, 0.99\}$, $\lam
 Adam & 10 & $(\beta_1,\beta_2) \in \{(0.9,0.999),(0.5,0.99)\}$ & $\lambda_{\text{wd}} \in \{10^{-4}, 10^{-2}\}$ ($L_2$) & 20 \\
 AdamW (B4 only) & 10 & $\text{---}$ & $\lambda_{\text{wd}} \in \{10^{-4}, 10^{-2}\}$ (decoupled) & 20 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
