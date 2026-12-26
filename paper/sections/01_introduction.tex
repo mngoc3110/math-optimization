@@ -1,22 +1,63 @@
 % ==============================================================================
-% Section 1: Introduction (~1.0 - 1.2 pages in llncs)
-% Author guide: Write in clear, concise academic English; avoid basic calculus review.
+% Section 1: Introduction (Mục tiêu độ dài: ~1.0 – 1.2 trang chuẩn llncs)
+% Tài liệu tra cứu nhanh: docs/TIEN_TRINH_BAI_BAO_CITA.md, docs/LITERATURE_SURVEY.md
+% Nguyên tắc vàng: Đi thẳng vào bài toán tối ưu ML — KHÔNG ôn lại định nghĩa đạo hàm/tích phân!
 % ==============================================================================
 \section{Introduction}\label{sec:intro}
 
-% [TODO — Doan 1: Boi canh & Thach thuc thuc te]
-% Mo dau truc tiep vao bai toan toi uu hoa trong hoc may hien dai (ERM) voi chi phi O(d)
-% cua cac thuat toan bac nhat \cite{bottou2018optimization,sun2020survey}. Neu van de thuc te:
-% nguoi dung thuong mac dinh dung Adam, nhung hieu nang va do on dinh lai bien dong manh theo
-% do lech pho kappa, so chieu d, muc tron truc (rotation), va nhieu gradient rho.
+% ------------------------------------------------------------------------------
+% ĐOẠN 1 — BỐI CẢNH & VẤN ĐỀ THỰC TẾ (~5–6 câu)
+% Hãy tự trả lời các câu hỏi sau để viết thành 1 đoạn văn tiếng Anh mượt mà:
+%
+% [Q1.1] Vì sao các thuật toán tối ưu bậc nhất (first-order optimizers) lại là trụ cột
+%        của huấn luyện Machine Learning / Deep Learning hiện đại (chi phí O(d) mỗi bước)?
+%        -> Trích dẫn gợi ý: \cite{bottou2018optimization,sun2020survey}
+%
+% [Q1.2] Trong thực tế, kỹ sư và nhà nghiên cứu thường chọn optimizer như thế nào
+%        (thói quen "cứ dùng mặc định Adam / AdamW với lr=1e-3")?
+%
+% [Q1.3] Khi nào thói quen chọn mặc định đó gây thất bại hoặc chậm bất ngờ?
+%        (Gợi ý: kể tên 4 yếu tố tác động đồng thời: độ lệch phổ/điều kiện kappa,
+%        số chiều d, góc xoay/trộn hệ trục tọa độ, nhiễu gradient rho, và địa hình phi lồi.)
+% ------------------------------------------------------------------------------
+% >>> VIẾT ĐOẠN 1 CỦA BẠN NGAY DƯỚI DÒNG NÀY <<<
 
-% [TODO — Doan 2: Khoang trong nghien cuu & ranh gioi tinh moi]
-% Nhan manh: tinh nhay xoay cua Adam DA duoc chung minh trong van lieu gan day
-% \cite{xie2025adam,zhang2025understanding}, va so sanh cong bang can cung ngan sach tuning
-% \cite{choi2019empirical,sivaprasad2020optimizer,schmidt2021descending,dahl2023benchmarking}.
-% Tuy nhien, van thieu mot khung phan tich thong nhat dinh luong tuong tac dong thoi
-% (kappa x d x theta/Q x rho) -> ban do do on dinh S_A -> quy tac chon kiem chung doc lap.
 
+% ------------------------------------------------------------------------------
+% ĐOẠN 2 — KHOẢNG TRỐNG NGHIÊN CỨU & ĐỊNH VỊ ĐÓNG GÓP (~5–6 câu)
+% Hãy tự trả lời các câu hỏi sau:
+%
+% [Q1.4] Văn liệu hiện tại đang bị "chia đôi" thành 2 thái cực nào?
+%        - Thái cực 1 (Lý thuyết / phân tích đơn yếu tố): xét riêng từng yếu tố như
+%          kappa \cite{boyd2004convex,bubeck2015convex}, Edge of Stability \cite{cohen2021gradient},
+%          hoặc tính nhạy xoay của Adam \cite{xie2025adam,zhang2025understanding}.
+%        - Thái cực 2 (Benchmark hộp đen quy mô lớn): AlgoPerf \cite{dahl2023benchmarking},
+%          Schmidt et al. \cite{schmidt2021descending}, DeepOBS \cite{schneider2019deepobs}
+%          chỉ báo cáo "ai thắng trên mạng nào" mà trộn lẫn kappa, xoay trục, nhiễu lại với nhau.
+%
+% [Q1.5] Vì sao so sánh optimizer rất dễ gây hiểu lầm nếu không khống chế ngân sách tuning
+%        và bỏ qua các lần chạy phân kỳ (diverged runs)?
+%        -> Trích dẫn gợi ý: \cite{choi2019empirical,sivaprasad2020optimizer,dahl2023benchmarking}
+%
+% [Q1.6] Vậy khoảng trống chính xác mà bài báo này lấp đầy là gì?
+%        (Gợi ý: Xây dựng cầu nối có kiểm soát giữa lý thuyết hình học và thực nghiệm ML:
+%        phân tích đồng thời (kappa x d x xoay trục x rho) dưới kỷ luật ngân sách B=20
+%        -> vẽ Bản đồ độ ổn định S_A -> kiểm chứng Quy tắc chọn optimizer dựa trên phép đo cục bộ.)
+%
+% BẪY PHẢN BIỆN CẦN TRÁNH:
+%   - Phải thừa nhận rõ ràng ngay tại đây: tính nhạy xoay của Adam ĐÃ ĐƯỢC CHỨNG MINH
+%     bởi \cite{xie2025adam,zhang2025understanding}. Đóng góp của ta là định lượng tương tác
+%     ĐA YẾU TỐ (xoay x kappa x d x rho) trên cả 7 optimizer dưới cùng ngân sách B=20
+%     và chuyển hóa thành Bản đồ S_A + Quy tắc chọn được kiểm chứng độc lập.
+% ------------------------------------------------------------------------------
+% >>> VIẾT ĐOẠN 2 CỦA BẠN NGAY DƯỚI DÒNG NÀY <<<
+
+
+% ------------------------------------------------------------------------------
+% ĐOẠN 3 — CÂU HỎI NGHIÊN CỨU (RQ1–RQ3)
+% [Q1.7] Đọc lại 3 câu hỏi RQ1, RQ2, RQ3 bên dưới: mỗi câu có khớp 1-1 với
+%        Section 4 (Khối 1, 2, 3, RQ3) và Section 5 (Khối 4) chưa? Sửa lại cho gọn nếu cần.
+% ------------------------------------------------------------------------------
 \paragraph{Research Questions.}
 To bridge single-factor optimization theory and black-box deep learning benchmarks, this paper investigates three research questions:
 \begin{itemize}
@@ -25,8 +66,14 @@ To bridge single-factor optimization theory and black-box deep learning benchmar
     \item \textbf{RQ3 (Stability Maps and Selection Rule):} Can quantitative stability maps ($S_A$) yield an interpretable, local-probe optimizer selection rule that outperforms default and single-solver tuned baselines on independent held-out synthetic and real ML workloads?
 \end{itemize}
 
+% ------------------------------------------------------------------------------
+% ĐOẠN 4 — ĐÓNG GÓP CHÍNH (3–4 gạch đầu dòng)
+% [Q1.8] Nếu reviewer chỉ đọc mục Contributions này, họ có thấy rõ 3 đóng góp
+%        đo đếm được bằng số liệu thật (chứ không nói chung chung) không?
+% [Q1.9] Bạn có muốn bổ sung thêm 1 câu cuối Section 1 giới thiệu cấu trúc bài báo
+%        ("The remainder of this paper is organized as follows...") không? (tùy chọn, 2 dòng)
+% ------------------------------------------------------------------------------
 \paragraph{Contributions.}
-% [TODO — Chot 3-4 dong gop cu the theo dung so lieu da kiem chung]:
 \begin{enumerate}
     \item \textbf{Unified Equal-Budget Evaluation Framework:} A reproducible \texttt{float64} suite across seven canonical first-order optimizers (verified against PyTorch to $\le 10^{-14}$), enforcing an equal $B = 20$ tuning budget, exact metric evaluation independent of gradient noise, and 100\% failure retention.
     \item \textbf{Multi-Factor Stability Maps ($S_A$):} Systematic mapping of joint interactions across $(\kappa, \theta)$, $(\eta, \kappa)$, and $(\eta, \rho)$ in up to $d = 100$ dimensions and four multi-initialization non-convex landscapes, exposing regime-dependent Pareto tradeoffs and noise-induced rank reversals.

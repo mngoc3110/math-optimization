@@ -16,6 +16,8 @@ Smoke test locally:
 from __future__ import annotations
 
 import argparse
+import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -128,106 +130,9 @@ def _load_cifar10(
     )
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--device", default="auto")
-    ap.add_argument("--epochs_tune", type=int, default=8)
-    ap.add_argument("--epochs_eval", type=int, default=25)
-    ap.add_argument("--batch_size", type=int, default=256)
-    ap.add_argument("--n_seeds", type=int, default=5)
-    ap.add_argument("--no_amp", action="store_true")
-    ap.add_argument("--smoke", action="store_true")
-    args = ap.parse_args()
-
-    device = select_device(args.device)
-    if device.type == "cuda":
-        torch.backends.cudnn.benchmark = True
-    use_amp = (not args.no_amp) and (device.type == "cuda")
-    data_dir = ROOT / "data_cache"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    ep_t = 2 if args.smoke else args.epochs_tune
-    ep_e = 2 if args.smoke else args.epochs_eval
-    ns = 2 if args.smoke else args.n_seeds
-    val_target = 0.05 if args.smoke else 0.72
-
-    cfg_map = build_ml_equal_budget_20(ALL_7_OPTIMIZERS, lr_min=1e-4, lr_max=1.0, wd_pair=(1e-4, 1e-2))
-    if args.smoke:
-        cfg_map = {k: v[:2] for k, v in cfg_map.items()}
-
-    tr_l0, va_l0, te_l0 = _load_cifar10(data_dir, args.batch_size, seed=2026, device=device, smoke=args.smoke)
-    set_all_seeds(2026)
-    m0 = SmallCIFAR10CNN().to(device)
-    init_state_0 = {k: v.detach().cpu().clone() for k, v in m0.state_dict().items()}
-    rho_hat = probe_minibatch_noise_ratio(m0, tr_l0, _cnn_loss_fn, device, m_batches=5)
-    print(f"[Block 4c | CIFAR-10 CNN] Device={device} (in-VRAM) | Initial mini-batch rho_hat={rho_hat:.3f}", flush=True)
-
-    tune_recs: List[Dict[str, Any]] = []
-    total_tune = sum(len(cfg_map[o]) for o in ALL_7_OPTIMIZERS)
-    pbar = tqdm(total=total_tune, desc="4c Tune [cifar10]", ncols=96)
-    for opt_name in ALL_7_OPTIMIZERS:
-        for cfg in cfg_map[opt_name]:
-            r = train_one_ml_run(
-                model_builder=SmallCIFAR10CNN,
-                init_state_dict=init_state_0,
-                cfg=cfg,
-                train_loader=tr_l0,
-                val_loader=va_l0,
-                test_loader=te_l0,
-                loss_fn=_cnn_loss_fn,
-                device=device,
-                epochs=ep_t,
-                val_acc_target=val_target,
-                use_cosine_lr=True,
-                use_amp=use_amp,
-                seed=2026,
-                meta={"block": "block4c_cnn", "phase": "tune", "dataset": "cifar10", "rho_hat": rho_hat},
-            )
-            tune_recs.append(r)
-            pbar.set_postfix(opt=opt_name, lr=f"{cfg.lr:.1e}", val=f"{r['val_acc']:.3f}" if np.isfinite(r["val_acc"]) else "div")
-            pbar.update(1)
-    pbar.close()
-
-    df_tune = pd.DataFrame(tune_recs)
-    best_cids = select_best_val_configs(df_tune)
-    print(f"[Block 4c | CIFAR-10] Val-selected best config_ids: {best_cids}", flush=True)
-
-    default_adam = MLOptConfig("adam", config_id=-2, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, weight_decay=0.0)
-    eval_recs: List[Dict[str, Any]] = []
-    pbar_e = tqdm(total=ns * (len(ALL_7_OPTIMIZERS) + 1), desc="4c Eval [cifar10]", ncols=96)
-    for s_idx in range(ns):
-        seed = 2026 + s_idx
-        tr_l, va_l, te_l = _load_cifar10(data_dir, args.batch_size, seed=seed, device=device, smoke=args.smoke)
-        set_all_seeds(seed)
-        ms = SmallCIFAR10CNN()
-        init_state_s = {k: v.detach().cpu().clone() for k, v in ms.state_dict().items()}
-
-        run_list = [(cfg_map[opt][best_cids[opt]], "val_tuned") for opt in ALL_7_OPTIMIZERS] + [
-            (default_adam, "default_adam")
-        ]
-        for cfg, mode_tag in run_list:
-            r = train_one_ml_run(
-                model_builder=SmallCIFAR10CNN,
-                init_state_dict=init_state_s,
-                cfg=cfg,
-                train_loader=tr_l,
-                val_loader=va_l,
-                test_loader=te_l,
-                loss_fn=_cnn_loss_fn,
-                device=device,
-                epochs=ep_e,
-                val_acc_target=val_target,
-                use_cosine_lr=True,
-                use_amp=use_amp,
-                seed=seed,
-                meta={"block": "block4c_cnn", "phase": f"eval_{mode_tag}", "dataset": "cifar10", "rho_hat": rho_hat},
-            )
-            eval_recs.append(r)
-            pbar_e.set_postfix(seed=s_idx + 1, opt=cfg.optimizer, test=f"{r['test_acc']:.3f}" if np.isfinite(r["test_acc"]) else "div")
-            pbar_e.update(1)
-    pbar_e.close()
-
-    df_eval = pd.DataFrame(eval_recs)
-    df_all = pd.concat([df_tune, df_eval], ignore_index=True)
+def _summarize_and_save(df_all: pd.DataFrame, smoke: bool) -> pd.DataFrame:
+    df_tune = df_all[df_all["phase"] == "tune"]
+    df_eval = df_all[df_all["phase"].str.startswith("eval_")]
 
     sum_rows = []
     for opt_name in ALL_7_OPTIMIZERS:
@@ -274,19 +179,264 @@ def main() -> None:
         }
     )
     sum_df = pd.DataFrame(sum_rows)
-    print("\n=== Block 4c CIFAR-10 CNN Summary ===")
-    print(sum_df[["optimizer", "grid_S_A", "train_loss_mean", "test_acc_mean", "test_acc_sd", "wall_time_mean"]].round(4).to_string(index=False))
+    print("\n=== Block 4c CIFAR-10 CNN Summary ===", flush=True)
+    print(
+        sum_df[["optimizer", "grid_S_A", "train_loss_mean", "test_acc_mean", "test_acc_sd", "wall_time_mean"]]
+        .round(4)
+        .to_string(index=False),
+        flush=True,
+    )
 
-    if not args.smoke:
+    if not smoke:
         raw_dir = ROOT / "results" / "raw_logs"
         tab_dir = ROOT / "results" / "tables"
         raw_dir.mkdir(parents=True, exist_ok=True)
         tab_dir.mkdir(parents=True, exist_ok=True)
         df_all.to_csv(raw_dir / "block4c_cnn_cifar10.csv.gz", index=False, compression="gzip")
         sum_df.to_csv(tab_dir / "block4c_cnn_summary.csv", index=False)
-        print(f"[Block 4c] Saved raw logs & summary into {raw_dir} and {tab_dir}")
+        print(f"[Block 4c] Saved raw logs & summary into {raw_dir} and {tab_dir}", flush=True)
     else:
-        print("[Block 4c] Smoke test PASSED (outputs not written to production results/).")
+        print("[Block 4c] Smoke test PASSED (outputs not written to production results/).", flush=True)
+    return sum_df
+
+
+def _run_dual_gpu_orchestrator(args: argparse.Namespace) -> None:
+    """Launch 2 independent GPU workers on Kaggle T4 x2 and merge shards cleanly."""
+    data_dir = ROOT / "data_cache"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    if not args.smoke:
+        from torchvision import datasets
+
+        print("[Block 4c | Dual-GPU] Pre-downloading CIFAR-10 once before launching 2 GPU workers...", flush=True)
+        datasets.CIFAR10(root=str(data_dir), train=True, download=True)
+        datasets.CIFAR10(root=str(data_dir), train=False, download=True)
+
+    raw_dir = ROOT / "results" / "raw_logs"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    shard0 = raw_dir / "_shard0_block4c.csv.gz"
+    shard1 = raw_dir / "_shard1_block4c.csv.gz"
+    for p in (shard0, shard1):
+        if p.exists():
+            p.unlink()
+
+    # Load-balanced split across 2 identical T4 GPUs:
+    # GPU 0: gd, polyak, nag + adam_default (60 tune + 20 eval)
+    # GPU 1: adagrad, rmsprop, adam, adamw  (80 tune + 20 eval)
+    base_cmd = [
+        sys.executable,
+        str(Path(__file__).resolve()),
+        "--epochs_tune", str(args.epochs_tune),
+        "--epochs_eval", str(args.epochs_eval),
+        "--batch_size", str(args.batch_size),
+        "--n_seeds", str(args.n_seeds),
+        "--device", args.device,
+    ]
+    if args.no_amp:
+        base_cmd.append("--no_amp")
+    if args.smoke:
+        base_cmd.append("--smoke")
+
+    specs = [
+        (0, "gd,polyak,nag", True, shard0),
+        (1, "adagrad,rmsprop,adam,adamw", False, shard1),
+    ]
+    procs = []
+    t_start = time.perf_counter()
+    print(f"[Block 4c | Dual-GPU] Launching 2 parallel workers on {torch.cuda.device_count()} GPUs!", flush=True)
+    for wid, opts_str, inc_def, out_shard in specs:
+        cmd = base_cmd + [
+            "--worker_id", str(wid),
+            "--optimizers", opts_str,
+            "--shard_out", str(out_shard),
+        ]
+        if inc_def:
+            cmd.append("--include_default_adam")
+        env = os.environ.copy()
+        if torch.cuda.is_available():
+            env["CUDA_VISIBLE_DEVICES"] = str(wid)
+        env["PYTHONUNBUFFERED"] = "1"
+        procs.append((wid, subprocess.Popen(cmd, env=env)))
+
+    failed = []
+    for wid, p in procs:
+        rc = p.wait()
+        if rc != 0:
+            failed.append((wid, rc))
+    if failed:
+        raise RuntimeError(f"Dual-GPU worker(s) failed: {failed}")
+
+    df0 = pd.read_csv(shard0)
+    df1 = pd.read_csv(shard1)
+    df_all = pd.concat([df0, df1], ignore_index=True)
+    for p in (shard0, shard1):
+        if p.exists():
+            p.unlink()
+    elapsed_min = (time.perf_counter() - t_start) / 60.0
+    print(f"[Block 4c | Dual-GPU] Both GPU workers finished cleanly in {elapsed_min:.1f} min!", flush=True)
+    _summarize_and_save(df_all, smoke=args.smoke)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--device", default="auto")
+    ap.add_argument("--epochs_tune", type=int, default=8)
+    ap.add_argument("--epochs_eval", type=int, default=25)
+    ap.add_argument("--batch_size", type=int, default=256)
+    ap.add_argument("--n_seeds", type=int, default=5)
+    ap.add_argument("--no_amp", action="store_true")
+    ap.add_argument("--single_gpu", action="store_true")
+    ap.add_argument("--force_dual_test", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--worker_id", type=int, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--optimizers", type=str, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--include_default_adam", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--shard_out", type=str, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--smoke", action="store_true")
+    args = ap.parse_args()
+
+    # Auto-enable Dual-GPU parallelism when >= 2 CUDA GPUs are available (e.g., Kaggle T4 x2)
+    if args.worker_id is None and (not args.single_gpu):
+        n_gpus = torch.cuda.device_count() if torch.cuda.is_available() else 0
+        if n_gpus >= 2 or args.force_dual_test:
+            _run_dual_gpu_orchestrator(args)
+            return
+
+    opt_subset = [o.strip() for o in args.optimizers.split(",")] if args.optimizers else list(ALL_7_OPTIMIZERS)
+    run_default_adam = args.include_default_adam or (args.worker_id is None)
+    tag = f"GPU{args.worker_id}" if args.worker_id is not None else "4c"
+
+    device = select_device(args.device)
+    if device.type == "cuda":
+        torch.backends.cudnn.benchmark = True
+    use_amp = (not args.no_amp) and (device.type == "cuda")
+    data_dir = ROOT / "data_cache"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    ep_t = 2 if args.smoke else args.epochs_tune
+    ep_e = 2 if args.smoke else args.epochs_eval
+    ns = 2 if args.smoke else args.n_seeds
+    val_target = 0.05 if args.smoke else 0.72
+
+    cfg_map = build_ml_equal_budget_20(ALL_7_OPTIMIZERS, lr_min=1e-4, lr_max=1.0, wd_pair=(1e-4, 1e-2))
+    if args.smoke:
+        cfg_map = {k: v[:2] for k, v in cfg_map.items()}
+
+    tr_l0, va_l0, te_l0 = _load_cifar10(data_dir, args.batch_size, seed=2026, device=device, smoke=args.smoke)
+    set_all_seeds(2026)
+    m0 = SmallCIFAR10CNN().to(device)
+    init_state_0 = {k: v.detach().cpu().clone() for k, v in m0.state_dict().items()}
+    rho_hat = probe_minibatch_noise_ratio(m0, tr_l0, _cnn_loss_fn, device, m_batches=5)
+    print(
+        f"[{tag} | CIFAR-10 CNN] Device={device} (AMP={use_amp}) | Opts={opt_subset} | rho_hat={rho_hat:.3f}",
+        flush=True,
+    )
+
+    tune_recs: List[Dict[str, Any]] = []
+    total_tune = sum(len(cfg_map[o]) for o in opt_subset)
+    t_tune0 = time.perf_counter()
+    use_pbar = args.worker_id is None
+    pbar = tqdm(total=total_tune, desc="4c Tune [cifar10]", ncols=96) if use_pbar else None
+    done_t = 0
+    for opt_name in opt_subset:
+        for cfg in cfg_map[opt_name]:
+            r = train_one_ml_run(
+                model_builder=SmallCIFAR10CNN,
+                init_state_dict=init_state_0,
+                cfg=cfg,
+                train_loader=tr_l0,
+                val_loader=va_l0,
+                test_loader=te_l0,
+                loss_fn=_cnn_loss_fn,
+                device=device,
+                epochs=ep_t,
+                val_acc_target=val_target,
+                use_cosine_lr=True,
+                use_amp=use_amp,
+                eval_train_and_test_end=False,
+                seed=2026,
+                meta={"block": "block4c_cnn", "phase": "tune", "dataset": "cifar10", "rho_hat": rho_hat},
+            )
+            tune_recs.append(r)
+            done_t += 1
+            if pbar is not None:
+                pbar.set_postfix(opt=opt_name, lr=f"{cfg.lr:.1e}", val=f"{r['val_acc']:.3f}" if np.isfinite(r["val_acc"]) else "div")
+                pbar.update(1)
+            elif done_t % 5 == 0 or done_t == total_tune:
+                el = time.perf_counter() - t_tune0
+                eta = (el / done_t) * (total_tune - done_t)
+                val_s = f"{r['val_acc']:.3f}" if np.isfinite(r["val_acc"]) else "div"
+                print(
+                    f"  [{tag} Tune {done_t:3d}/{total_tune}] opt={opt_name:<7s} lr={cfg.lr:.1e} val={val_s} | {el/60:.1f}m elapsed, ETA {eta/60:.1f}m",
+                    flush=True,
+                )
+    if pbar is not None:
+        pbar.close()
+
+    df_tune = pd.DataFrame(tune_recs)
+    best_cids = select_best_val_configs(df_tune)
+    print(f"[{tag} | CIFAR-10] Val-selected best config_ids: {best_cids}", flush=True)
+
+    default_adam = MLOptConfig("adam", config_id=-2, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, weight_decay=0.0)
+    eval_recs: List[Dict[str, Any]] = []
+    total_eval = ns * (len(opt_subset) + (1 if run_default_adam else 0))
+    t_eval0 = time.perf_counter()
+    pbar_e = tqdm(total=total_eval, desc="4c Eval [cifar10]", ncols=96) if use_pbar else None
+    done_e = 0
+    for s_idx in range(ns):
+        seed = 2026 + s_idx
+        tr_l, va_l, te_l = _load_cifar10(data_dir, args.batch_size, seed=seed, device=device, smoke=args.smoke)
+        set_all_seeds(seed)
+        ms = SmallCIFAR10CNN()
+        init_state_s = {k: v.detach().cpu().clone() for k, v in ms.state_dict().items()}
+
+        run_list = [(cfg_map[opt][best_cids[opt]], "val_tuned") for opt in opt_subset]
+        if run_default_adam:
+            run_list.append((default_adam, "default_adam"))
+
+        for cfg, mode_tag in run_list:
+            r = train_one_ml_run(
+                model_builder=SmallCIFAR10CNN,
+                init_state_dict=init_state_s,
+                cfg=cfg,
+                train_loader=tr_l,
+                val_loader=va_l,
+                test_loader=te_l,
+                loss_fn=_cnn_loss_fn,
+                device=device,
+                epochs=ep_e,
+                val_acc_target=val_target,
+                use_cosine_lr=True,
+                use_amp=use_amp,
+                eval_train_and_test_end=True,
+                seed=seed,
+                meta={"block": "block4c_cnn", "phase": f"eval_{mode_tag}", "dataset": "cifar10", "rho_hat": rho_hat},
+            )
+            eval_recs.append(r)
+            done_e += 1
+            if pbar_e is not None:
+                pbar_e.set_postfix(seed=s_idx + 1, opt=cfg.optimizer, test=f"{r['test_acc']:.3f}" if np.isfinite(r["test_acc"]) else "div")
+                pbar_e.update(1)
+            else:
+                el = time.perf_counter() - t_eval0
+                eta = (el / done_e) * (total_eval - done_e)
+                te_s = f"{r['test_acc']:.3f}" if np.isfinite(r["test_acc"]) else "div"
+                lbl = "adam_def" if mode_tag == "default_adam" else cfg.optimizer
+                print(
+                    f"  [{tag} Eval {done_e:2d}/{total_eval}] seed={s_idx+1}/{ns} opt={lbl:<8s} test={te_s} | {el/60:.1f}m elapsed, ETA {eta/60:.1f}m",
+                    flush=True,
+                )
+    if pbar_e is not None:
+        pbar_e.close()
+
+    df_eval = pd.DataFrame(eval_recs)
+    df_all = pd.concat([df_tune, df_eval], ignore_index=True)
+
+    if args.shard_out:
+        out_p = Path(args.shard_out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        df_all.to_csv(out_p, index=False, compression="gzip")
+        print(f"[{tag}] Saved shard ({len(df_all)} rows) -> {out_p}", flush=True)
+        return
+
+    _summarize_and_save(df_all, smoke=args.smoke)
 
 
 if __name__ == "__main__":

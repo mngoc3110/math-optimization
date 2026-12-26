@@ -1,10 +1,28 @@
 % ==============================================================================
-% Section 3: Mathematical & Experimental Evaluation Framework (~2.0 pages)
+% Section 3: Mathematical & Experimental Evaluation Framework (Mục tiêu: ~2.0 trang)
+% Tài liệu tra cứu toán học: docs/Giai_Thich_Toan_Hoc_Bai_Bao_CITA.pdf
+% Tài liệu giải thích thiết kế: docs/GIAI_THICH_THIET_KE_VA_KET_QUA.md
 % ==============================================================================
 \section{Mathematical and Experimental Framework}\label{sec:framework}
 
 \subsection{Mathematical Preliminaries and Stability Regimes}
 
+% ------------------------------------------------------------------------------
+% CÂU HỎI TỰ KIỂM TRA & CHỈNH SỬA MỤC 3.1:
+% [Q3.1] Khi phân rã ma trận Hessian A = Q Lambda Q^T, vì sao bài toán d chiều tách
+%        thành d phương trình độc lập theo từng trị riêng lambda_i?
+% [Q3.2] Phân biệt chính xác 4 chế độ của learning rate eta với GD — đặc biệt chú ý:
+%        tại biên eta = 2/lambda_max, GD có "phân kỳ ra vô cùng" không?
+%        (KHÔNG! Nó dao động chu kỳ 2 có dấu (-1)^t: KHÔNG hội tụ nhưng VẪN BỊ CHẶN.)
+% [Q3.3] So sánh ngưỡng ổn định của Polyak: eta < 2(1+beta)/lambda_max
+%        và của NAG: eta < 2(1+beta)/((1+2*beta)*lambda_max).
+%        Khi beta = 0.9, vì sao NAG có vùng eta an toàn HẸP HƠN Polyak?
+%        (Liên hệ trực tiếp lỗi unit test thực tế ta từng gặp ở kappa=100, beta=0.7!)
+% [Q3.4] Viết bằng lời cơ chế đại số khiến GD/Polyak/NAG bất biến xoay
+%        (\nabla \tilde{f}(Qx) = Q\nabla f(x)), còn AdaGrad/RMSProp/Adam/AdamW phá vỡ
+%        bất biến xoay vì phép bình phương từng tọa độ (Qg)^{\odot 2} \ne Q(g^{\odot 2}).
+%        Nhớ giữ lưu ý chính xác về bias correction của Adam!
+% ------------------------------------------------------------------------------
 Consider unconstrained minimization $\min_{\mathbf{x} \in \mathbb{R}^d} f(\mathbf{x})$. For a strongly convex quadratic $f(\mathbf{x}) = \frac{1}{2}\mathbf{x}^T A \mathbf{x}$ with $A = Q \Lambda Q^T \succ 0$, eigenvalues $0 < \lambda_{\min} = \lambda_1 \le \dots \le \lambda_d = \lambda_{\max}$, and condition number $\kappa = \lambda_{\max}/\lambda_{\min}$, gradient descent $\mathbf{x}_{t+1} = \mathbf{x}_t - \eta A \mathbf{x}_t$ decomposes into eigenmodes $\tilde{x}_{i,t} = (1 - \eta \lambda_i)^t \tilde{x}_{i,0}$~\cite{boyd2004convex,bubeck2015convex}. Four distinct regimes emerge:
 \begin{enumerate}
     \item $0 < \eta \le 1/\lambda_{\max}$: monotone convergence;
@@ -19,6 +37,17 @@ Under any orthogonal transformation $A \mapsto \tilde{A} = Q A Q^T$ ($Q^T Q = I_
 
 \subsection{Benchmark Families and Dimension-Normalized Noise Model}
 
+% ------------------------------------------------------------------------------
+% CÂU HỎI TỰ KIỂM TRA & CHỈNH SỬA MỤC 3.2:
+% [Q3.5] Tại sao bài báo dùng ma trận xoay ngẫu nhiên phân bố Haar Q (qua QR hiệu chỉnh dấu)
+%        thay vì chỉ xoay trong 2D? Và kỹ thuật "Common Random Numbers" (ghép cặp cùng
+%        x_0 và cùng hạt giống nhiễu giữa Q=I và Q ngẫu nhiên) có tác dụng thống kê gì?
+% [Q3.6] Giải thích ý nghĩa hệ số 1/\sqrt{d} trong công thức (1) \eqref{eq:noise_model}:
+%        nếu KHÔNG chia cho \sqrt{d}, khi tăng d từ 2 lên 100 thì độ lớn chuẩn nhiễu
+%        \|\xi_t\|_2 sẽ phình to lên bao nhiêu lần? Chia \sqrt{d} giúp giữ điều gì cố định?
+% [Q3.7] Tại sao phải rào trước ranh giới: nhiễu Gaussian đẳng hướng (1) chỉ dùng để
+%        tách biệt độ nhạy SNR (\rho), KHÁC với nhiễu mini-batch dị hướng trong ML thật?
+% ------------------------------------------------------------------------------
 To evaluate \textbf{RQ1--RQ2} systematically, we construct two synthetic quadratic families and four standard non-convex benchmarks summarized in Table~\ref{tab:benchmarks}. In Block~1, $A_{\kappa,\theta} = R_\theta \operatorname{diag}(1, \kappa) R_\theta^T$ sweeps $\theta \in \{0^\circ, 15^\circ, 30^\circ, 45^\circ, 60^\circ, 90^\circ\}$. In Block~2, we scale to $d \in \{2, 10, 50, 100\}$ with log-spaced eigenvalues $\lambda_i = \kappa^{(i-1)/(d-1)}$ and Haar-uniform orthogonal rotations $Q$ generated via sign-corrected QR decomposition (paired via common random numbers against $Q = I_d$).
 
 To isolate signal-to-noise sensitivity independently of dimensionality $d$, Block~2 injects additive isotropic Gaussian noise:
@@ -33,6 +62,20 @@ ensuring $\sqrt{\mathbb{E}[\|\boldsymbol{\xi}_t\|_2^2]} = \rho \|\nabla f(\mathb
 
 \subsection{Equal-Budget Tuning, Metrics, and Implementation Verification}
 
+% ------------------------------------------------------------------------------
+% CÂU HỎI TỰ KIỂM TRA & CHỈNH SỬA MỤC 3.3:
+% [Q3.8] Tại sao chọn đúng 7 optimizer này (GD, Polyak, NAG, AdaGrad, RMSProp, Adam, AdamW)
+%        và tại sao KHÔNG đưa các thuật toán bậc 2 (L-BFGS, K-FAC, Shampoo) vào so sánh chính?
+%        (Tham khảo docs/GIAI_THICH_THIET_KE_VA_KET_QUA.md — cùng chi phí O(d) bậc nhất!)
+% [Q3.9] Tại sao ngân sách B = 20 cấu hình công bằng (Table~\ref{tab:tuning}) và việc
+%        tách biệt Dev (chọn cấu hình) vs. Held-out Test (báo cáo) lại sống còn?
+% [Q3.10] Vì sao tiêu chí \|\nabla f(x_t)\|_2 < \varepsilon KHÔNG ĐỦ để kết luận đã tìm
+%         được cực tiểu toàn cục trên hàm phi lồi? Vậy ta phải đo thêm 3 chỉ số nào
+%         (relative gap \Delta_{rel}, exact \|\nabla f\|_2, và \lambda_{\min}(H))?
+% [Q3.11] Định nghĩa Stability Rate S_A \eqref{eq:sa} là gì? Tại sao ta dùng
+%         khoảng tin cậy Wilson 95% (cho S_A) và Median/IQR + Bootstrap CI (cho grad_evals
+%         có phạt censored tại T cho các lần thất bại) thay vì chỉ tính Mean \pm Std?
+% ------------------------------------------------------------------------------
 All seven optimizers are implemented from scratch in \texttt{float64} for synthetic benchmarks and validated against \texttt{torch.optim} to $\le 10^{-14}$ max absolute error over 10 steps on rotated quadratics and 3D Rosenbrock (implementation sanity check). Every optimizer receives strictly $B = 20$ deterministic hyperparameter configurations (Table~\ref{tab:tuning}), selected exclusively on development/validation splits and evaluated on held-out test initializations/seeds. Analytical optimal GD and Polyak parameters are logged separately as theoretical ceilings and never mixed into the tuned comparison.
 
 Because $\|\nabla f(\mathbf{x}_t)\|_2 < \varepsilon$ confirms only an approximate stationary point (potentially a local minimum or saddle point), every synthetic run is evaluated strictly on exact (noiseless) $f(\mathbf{x}_t)$, normalized relative objective gap $\Delta_{\text{rel}}(\mathbf{x}_t) = (f(\mathbf{x}_t) - f^*)/\max(1, |f^*|)$, exact $\|\nabla f(\mathbf{x}_t)\|_2$, and final Hessian minimum eigenvalue $\lambda_{\min}(H(\mathbf{x}_{\text{final}}))$. Retaining 100\% of diverged or budget-capped runs, we define the \textbf{Stability Rate}:

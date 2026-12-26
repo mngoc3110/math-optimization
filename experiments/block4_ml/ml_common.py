@@ -53,13 +53,22 @@ class GPUTensorLoader:
         self.shuffle = bool(shuffle)
         self.augment_cifar = bool(augment_cifar)
         self.gen = torch.Generator(device="cpu").manual_seed(int(seed))
+        self.gpu_gen = (
+            torch.Generator(device=device).manual_seed(int(seed) + 1337)
+            if device.type == "cuda"
+            else None
+        )
+        self.py_rng = random.Random(int(seed) + 7919)
 
     def __len__(self) -> int:
         return (self.n + self.batch_size - 1) // self.batch_size
 
     def __iter__(self):
         if self.shuffle:
-            perm = torch.randperm(self.n, generator=self.gen).to(self.device)
+            if self.gpu_gen is not None:
+                perm = torch.randperm(self.n, generator=self.gpu_gen, device=self.device)
+            else:
+                perm = torch.randperm(self.n, generator=self.gen).to(self.device)
         else:
             perm = None
         for start in range(0, self.n, self.batch_size):
@@ -70,13 +79,16 @@ class GPUTensorLoader:
             else:
                 xb, yb = self.X[start:end], self.y[start:end]
             if self.augment_cifar:
-                # Branchless zero-sync GPU RandomHorizontalFlip + Pad-4 RandomCrop
+                # Zero-sync GPU RandomHorizontalFlip + Pad-4 RandomCrop
                 b = xb.shape[0]
-                flip_mask = (torch.rand(b, generator=self.gen) < 0.5).to(self.device)
+                if self.gpu_gen is not None:
+                    flip_mask = torch.rand(b, generator=self.gpu_gen, device=self.device) < 0.5
+                else:
+                    flip_mask = (torch.rand(b, generator=self.gen) < 0.5).to(self.device)
                 xb = torch.where(flip_mask[:, None, None, None], torch.flip(xb, dims=[3]), xb)
                 xb_pad = torch.nn.functional.pad(xb, (4, 4, 4, 4), mode="reflect")
-                ox = int(torch.randint(0, 9, (1,), generator=self.gen).item())
-                oy = int(torch.randint(0, 9, (1,), generator=self.gen).item())
+                ox = self.py_rng.randint(0, 8)
+                oy = self.py_rng.randint(0, 8)
                 xb = xb_pad[:, :, oy : oy + 32, ox : ox + 32]
             yield xb, yb
 
@@ -283,6 +295,7 @@ def train_one_ml_run(
     val_acc_target: float,
     use_cosine_lr: bool = False,
     use_amp: bool = False,
+    eval_train_and_test_end: bool = True,
     seed: int = 2026,
     meta: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
@@ -349,7 +362,7 @@ def train_one_ml_run(
         if val_loss < best_val_loss:
             best_val_loss = val_loss
             best_val_acc = val_acc
-            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
 
         if (not hit_target) and (val_acc >= val_acc_target):
             hit_target = True
@@ -363,11 +376,21 @@ def train_one_ml_run(
         val_acc_f = float("nan")
         te_loss_f = float("nan")
         te_acc_f = float("nan")
+    elif not eval_train_and_test_end:
+        # Tuning phase: strictly validation-only (zero test-set peeking & saves 2 full passes)
+        tr_loss_f = last_train_loss
+        val_loss_f = best_val_loss
+        val_acc_f = best_val_acc
+        te_loss_f = float("nan")
+        te_acc_f = float("nan")
+        if not hit_target:
+            fail_reason = "below_target_acc"
     else:
-        model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
-        tr_loss_f, _ = evaluate_loader(model, train_loader, loss_fn, device)
-        val_loss_f, val_acc_f = evaluate_loader(model, val_loader, loss_fn, device)
-        te_loss_f, te_acc_f = evaluate_loader(model, test_loader, loss_fn, device)
+        model.load_state_dict(best_state)
+        with torch.amp.autocast("cuda", dtype=torch.float16, enabled=amp_enabled):
+            tr_loss_f, _ = evaluate_loader(model, train_loader, loss_fn, device)
+            val_loss_f, val_acc_f = evaluate_loader(model, val_loader, loss_fn, device)
+            te_loss_f, te_acc_f = evaluate_loader(model, test_loader, loss_fn, device)
         if not hit_target:
             fail_reason = "below_target_acc"
 

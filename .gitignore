@@ -19,3 +19,4 @@ references/*.pdf
 # Scratch & temp files
 *.tmp
 *.log
+paper/main.pdf

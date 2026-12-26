@@ -40,21 +40,38 @@ Nguyen Ngoc Dieu Huong\inst{1}}
 % ABSTRACT (150–250 words — write/finalize after Block 4b–4d GPU numbers arrive)
 % ==============================================================================
 \begin{abstract}
-% [TODO — Hoan thien Abstract 150-200 tu sau khi co so lieu GPU Khoi 4b-4d]
-% Goi y 4 cau chuan Springer:
-% (1) Context & Problem: First-order optimization stability under coupled curvature (kappa),
-%     dimensionality (d), coordinate rotation (R_theta, Q), and gradient noise (rho).
-% (2) Method: Unified float64 evaluation across 7 canonical first-order optimizers under an
-%     equal 20-configuration tuning budget (AlgoPerf discipline) with 100% failure retention,
-%     constructing quantitative stability maps (S_A) and a local-probe optimizer selection rule.
-% (3) Key Quantitative Findings:
-%     - Rotation equivariance vs. diagonal collapse (Block 1 & Block 4a UCI LogReg);
-%     - Noise rank reversal: Adam drops to last place for rho >= 0.05 while AdaGrad/GD lead;
-%     - Non-convex stationary vs. global separation (Block 3);
-%     - RQ3 held-out validation: matches 6x-costlier Full Grid on 11/12 unseen tasks
-%       (S_A = 0.786 vs. Tuned Adam 0.685, 1.94x speedup, 2.74x lower non-convex gap).
-% (4) ML Transfer & Reproducibility: Validation across rotated L2 LogReg, MLP, CNN, and
-%     EngageCLIP MoTIF head; full code and raw logs available at GitHub.
+% ==============================================================================
+% CÂU HỎI GỢI Ý TỰ VIẾT / CHỈNH SỬA ABSTRACT (Mục tiêu: 150–200 từ, 1 đoạn duy nhất)
+% Lưu ý: Abstract nên là phần bạn CHỈNH CUỐI CÙNG sau khi viết xong Section 1–6
+% và có đủ số liệu GPU Khối 4b–4d.
+%
+% [Q1 — Bối cảnh & Vấn đề (1–2 câu)]:
+%   - Vì sao bài toán hiểu khi nào các thuật toán tối ưu bậc nhất hội tụ hay phân kỳ
+%     lại quan trọng trong huấn luyện ML hiện đại?
+%   - Tại sao chỉ phân tích từng yếu tố riêng lẻ (hoặc chỉ nhìn vào "default Adam")
+%     là chưa đủ khi các yếu tố hình học (kappa, d, xoay trục) và nhiễu (rho) kết hợp?
+%
+% [Q2 — Phương pháp của bạn (1–2 câu)]:
+%   - Bạn đã so sánh những thuật toán nào (7 optimizers nào), dưới kỷ luật đánh giá gì
+%     (cùng ngân sách tuning B=20, giữ lại 100% lần thất bại/phân kỳ, float64 kiểm chứng
+%     khớp PyTorch <= 1e-14)?
+%   - Bạn đo cái gì mới/rõ hơn (Bản đồ ổn định S_A kèm 95% Wilson CI + tốc độ grad_evals)?
+%
+% [Q3 — Kết quả định lượng nổi bật nhất (2 câu — lấy số thật từ Section 4 & 5)]:
+%   - Khối 1 & 4a (Xoay trục): Nhóm nào bất biến tuyệt đối, nhóm nào sụp đổ hay chậm đi mấy lần?
+%   - Khối 2 (Nhiễu): Hiện tượng đảo hạng khi rho >= 0.05 xảy ra với thuật toán nào?
+%   - RQ3 (Quy tắc chọn): Thắng/khớp Full Grid trên bao nhiêu/12 bài toán mới? Tiết kiệm
+%     chi phí tuning mấy lần? S_A, tốc độ, và sai số phi lồi cải thiện bao nhiêu?
+%   - Khối 4b–4d (ML thật): Kết quả chuyển giao trên MLP, CNN, MoTIF nói lên điều gì
+%     (nhớ tách rõ tối ưu hóa train loss vs tổng quát hóa test accuracy)?
+%
+% [Q4 — Tính tái lập (1 câu chốt)]:
+%   - Độc giả có thể kiểm chứng mã nguồn và log thô ở đâu (link GitHub)?
+%
+% BẪY CẦN TRÁNH: Không nhận vơ "tính nhạy xoay của Adam là phát hiện mới của tôi";
+% không đánh đồng nhiễu Gaussian tổng hợp với nhiễu mini-batch thật.
+% ==============================================================================
+% --- [BẢN NHÁP GỢI Ý — Bạn hãy đọc các câu hỏi trên rồi tự viết lại theo văn của mình] ---
 Understanding when first-order optimization methods converge reliably or fail under coupled geometric and stochastic perturbations remains critical for training modern machine learning models. We present a controlled empirical and mathematical evaluation of seven canonical first-order optimizers---GD/SGD, Polyak momentum, Nesterov accelerated gradient (NAG), AdaGrad, RMSProp, Adam, and AdamW---under an equal 20-configuration tuning budget and strict failure retention. Across synthetic rotated and high-dimensional quadratics ($d \le 100$, $\kappa \le 10^3$, isotropic Gaussian noise $\rho \le 0.2$), four multi-initialization non-convex landscapes, and real machine learning workloads, we quantify stability ($S_A$ with 95\% Wilson intervals) alongside convergence cost (\texttt{grad\_evals}). Our stability maps expose sharp regime-dependent rank reversals, and a lightweight local-probe selection rule validated on 12 unseen tasks matches exhaustive 6-optimizer grid search on 11/12 tasks at $6\times$ lower tuning cost ($S_A = 0.786$ vs.\ $0.685$ for tuned Adam, $1.94\times$ geometric speedup). All code, configurations, and raw logs are publicly released at \url{https://github.com/mngoc3110/math-optimization}.
 
 \keywords{First-order optimization \and Condition number \and Coordinate rotation \and Gradient noise \and Stability maps \and Algorithm selection.}

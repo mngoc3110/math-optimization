@@ -1,17 +1,35 @@
 % ==============================================================================
-% Section 4: Synthetic Benchmark Results & RQ3 Selection Rule (~3.5 pages)
-% All figures and tables are auto-generated directly from results/raw_logs/*.csv.gz.
+% Section 4: Synthetic Benchmark Results & RQ3 Selection Rule (Mục tiêu: ~3.5 trang)
+% Tất cả hình và bảng bên dưới đã tự động sinh từ results/raw_logs/*.csv.gz.
+% Tài liệu tra cứu chi tiết số liệu: docs/GIAI_THICH_THIET_KE_VA_KET_QUA.md
 % ==============================================================================
 \section{Synthetic Benchmark Results and Selection Rule}\label{sec:synthetic}
 
 \subsection{Block 1: Coordinate Rotation Sensitivity and Speed--Stability Tradeoff}
 
-% [TODO — Viet phan tich ngan gon ~1-2 doan tu so lieu that Khoi 1 (14,640 runs)]:
-% - GD, Polyak, NAG: exact rotational equivariance (Delta S_A = 0.000, identical 0 vs 45 curves in Fig. 1).
-% - AdaGrad & RMSProp: collapse from S_A=0.46/0.62 at 0 deg -> S_A=0.00 at 30-60 deg (kappa=1000),
-%   recovering symmetrically at 90 deg (Fig. 4).
-% - Rank reversal & Pareto tradeoff: at kappa=1000, theta=45 deg, Polyak converges 3x faster than Adam
-%   (156 vs. 460 grad_evals), yet Adam retains the widest tuning stability (S_A=0.52 vs. Polyak 0.14).
+% ------------------------------------------------------------------------------
+% CÂU HỎI GỢI Ý TỰ VIẾT MỤC 4.1 (~1–2 đoạn văn, 120–180 từ)
+% Tra cứu số liệu: results/tables/block1_summary.csv | Gọi Hình: \ref{fig:rot2d}, \ref{fig:map_theta_kappa}
+%
+% [Q4.1] Nhìn vào Fig.~\ref{fig:rot2d} và hàng trên của Fig.~\ref{fig:map_theta_kappa}:
+%        Khi xoay góc theta từ 0 độ sang 15, 30, 45, 60, 90 độ (14,640 lần chạy),
+%        nhóm thuật toán nào giữ nguyên đường cong hội tụ và \Delta S_A = 0.000?
+%        Điều này xác nhận định lý nào ở Section 3.1?
+%
+% [Q4.2] Ngược lại, điều gì xảy ra với AdaGrad và RMSProp ở hàng dưới Fig.~\ref{fig:map_theta_kappa}
+%        khi kappa = 1000 và theta nằm trong [30, 60] độ?
+%        (Số thật: S_A rơi từ 0.46 / 0.62 ở 0 độ xuống 0.00 ở 30–60 độ, rồi hồi phục đối xứng
+%        tại 90 độ — tại sao 90 độ lại hồi phục? Vì xoay 90 độ chỉ hoán vị 2 trục tọa độ!)
+%
+% [Q4.3] Tại sao Adam KHÔNG sụp về 0 như RMSProp nhưng vẫn lộ sự đánh đổi Pareto
+%        giữa TỐC ĐỘ và ĐỘ ỔN ĐỊNH ở kappa = 1000, theta = 45 độ?
+%        (Số thật: Polyak chỉ tốn 156 grad_evals — nhanh gấp 3 lần Adam = 460 grad_evals,
+%        nhưng Adam giữ dải ổn định S_A = 0.52 rộng gần gấp 4 lần Polyak = 0.14.)
+%        -> Kết luận 1 câu chuyển sang Khối 2: "Hiệu ứng xoay có còn tồn tại ở chiều cao d=100
+%           và khi có nhiễu gradient không?"
+% ------------------------------------------------------------------------------
+% >>> VIẾT NỘI DUNG MỤC 4.1 CỦA BẠN NGAY DƯỚI DÒNG NÀY <<<
+
 
 \begin{figure}[t]
     \centering
@@ -22,15 +40,34 @@
 
 \subsection{Block 2: High-Dimensional Conditioning, Haar Rotation, and Noise}
 
-% [TODO — Viet phan tich tu Table 3, Fig. 2, va Fig. 3 (212,000 runs)]:
-% - Fig. 2 (LR x kappa, d=50, Haar Q, rho=0): sharp slope -1 cliff for GD/Polyak/NAG matching
-%   log(eta_max) = log c - log kappa; RMSProp collapses completely for kappa >= 300; Adam maintains
-%   widest noiseless stability (mean S_A = 0.80).
-% - Fig. 3 (LR x rho, d=50, kappa=100, Haar Q, uniform tau=1e-2) & Table 3: MAJOR RANK REVERSAL!
-%   For rho >= 0.05, Adam drops to LAST PLACE in S_A (0.305 -> 0.210 -> 0.090 at rho=0.05, 0.10, 0.20)
-%   because coordinate normalization preserves O(eta) noise floor near x*. Conversely, AdaGrad rises to
-%   #1 at rho=0.20 (S_A=0.165, 1258.5 evals) via automatic O(1/sqrt(t)) step decay, while vanilla GD
-%   leads at rho=0.10 (S_A=0.280, 428 evals) as high momentum (beta=0.9) amplifies noise variance.
+% ------------------------------------------------------------------------------
+% CÂU HỎI GỢI Ý TỰ VIẾT MỤC 4.2 (~2 đoạn văn, 180–230 từ)
+% Tra cứu số liệu: results/tables/table3_highd_noise.csv
+% Gọi Bảng & Hình: Table~\ref{tab:highd_noise}, Fig.~\ref{fig:map_lr_kappa}, Fig.~\ref{fig:map_lr_rho}
+%
+% [Q4.4 — Đọc Bản đồ 1 (Fig.~\ref{fig:map_lr_kappa}, không nhiễu rho=0, d=50, xoay Haar Q)]:
+%        - Vì sao ranh giới trên vùng xanh của GD/Polyak/NAG tạo thành đường thẳng
+%          có độ dốc -1 trên hệ trục log-log? (Vì log(eta_max) = log c - log kappa!)
+%        - Thuật toán nào sụp đổ nặng nhất khi kappa >= 300 hoặc d = 100 (RMSProp: S_A = 0.00
+%          ở d=50, kappa=1000 và chỉ 0.070 ở d=100)? Ai giữ vùng ổn định rộng nhất khi
+%          KHÔNG có nhiễu (Adam, mean S_A = 0.80)?
+%
+% [Q4.5 — Đọc Bản đồ 2 (Fig.~\ref{fig:map_lr_rho}) và Table~\ref{tab:highd_noise} (HIỆN TƯỢNG ĐẢO HẠNG DO NHIỄU!)]:
+%        - Khi tăng nhiễu rho từ 0 -> 0.05 -> 0.10 -> 0.20 (ở d=50, kappa=100, Haar Q),
+%          chuyện gì xảy ra với "nhà vô địch không nhiễu" Adam?
+%          (Số thật: Adam rớt xuống HẠNG CHÓT về S_A: 0.305 -> 0.210 -> 0.090, chỉ còn đúng 1 hàng LR sống sót ở rho=0.20!)
+%        - CƠ CHẾ TOÁN HỌC nào giải thích hiện tượng đảo hạng này?
+%          (1) Vì sao Adam tụt mạnh? Phép chuẩn hóa g_t / sqrt(v_t) giữ độ lớn bước nhảy
+%              cỡ O(eta) ngay cả gần cực tiểu x* khi gradient thật nhỏ dần và nhiễu áp đảo ->
+%              dao động quanh đáy không chạm ngưỡng tau!
+%          (2) Vì sao AdaGrad vươn lên HẠNG 1 ở rho=0.20 (S_A=0.165, 1258.5 evals)?
+%              Vì tổng tích lũy bình phương gradient tăng đơn điệu, tự động giảm bước nhảy
+%              theo tỷ lệ O(1/sqrt(t)), dập tắt nhiễu dần về cuối!
+%          (3) Vì sao GD thuần dẫn đầu ở rho=0.10 (S_A=0.280, 428 evals) trong khi Polyak/NAG
+%              (beta=0.9) lại tụt nhẹ? Vì momentum lớn tích lũy phương sai nhiễu theo hệ số 1/(1-beta^2)!
+% ------------------------------------------------------------------------------
+% >>> VIẾT NỘI DUNG MỤC 4.2 CỦA BẠN NGAY DƯỚI DÒNG NÀY <<<
+
 
 \input{tables/table3_highd_noise}
 
@@ -50,13 +87,33 @@
 
 \subsection{Block 3: Multi-Initialization Non-Convex Landscapes}
 
-% [TODO — Viet phan tich tu Table 4 va Fig. 4 / Fig. 4b (28,800 runs)]:
-% - Proof that small gradient != global minimum: on Rastrigin (d=2, 10), GD/Polyak/NAG attain 100%
-%   stationary points (H > 0) yet 0% global minima (median gap 86.56 at d=10).
-% - Terrain-dependent winners: AdaGrad achieves ~80x lower median gap on Ackley (0.0497 vs. Adam 3.80-4.25)
-%   and ~2.3-3x lower gap on Rastrigin (28.36 vs. Adam 66.63); conversely, Adam (S_A=1.00 / 0.85),
-%   NAG (0.95 / 0.80), and Polyak (1.00 / 0.75) dominate curved Rosenbrock valleys, and Adam attains
-%   0.85 global success on 2D Styblinski-Tang by escaping suboptimal quadrants.
+% ------------------------------------------------------------------------------
+% CÂU HỎI GỢI Ý TỰ VIẾT MỤC 4.3 (~1–2 đoạn văn, 140–190 từ)
+% Tra cứu số liệu: results/tables/table4_nonconvex.csv
+% Gọi Bảng & Hình: Table~\ref{tab:nonconvex}, Fig.~\ref{fig:pareto}
+%
+% [Q4.6 — Phân biệt Điểm dừng (Stationary Point) vs. Cực tiểu toàn cục (Global Minimum)]:
+%        - Lấy bằng chứng từ hàm Rastrigin (d=2, 10) trong Table~\ref{tab:nonconvex}:
+%          GD, Polyak, NAG đạt 100% điểm dừng có Hessian xác định dương (H > 0), nhưng
+%          tỷ lệ về cực tiểu toàn cục lại là 0% (median gap = 86.56 ở d=10)!
+%        - Điều này chứng minh bài học phương pháp luận quan trọng nào?
+%          (Không bao giờ được chỉ dùng ||\nabla f|| < eps để báo cáo "hội tụ thành công"!)
+%
+% [Q4.7 — Địa hình nào thì Optimizer nào thắng? (Không có kẻ thống trị tuyệt đối)]:
+%        - Trên địa hình nhiều cực trị tuần hoàn / mặt phẳng rộng ngoài rìa (Ackley, Rastrigin):
+%          Ai thắng áp đảo? (AdaGrad giảm sai số Ackley gần 80 lần: 0.0497 so với Adam 3.80–4.25;
+%          trên Rastrigin d=10 đạt gap 28.36 so với Adam 66.63.) Tại sao?
+%        - Trên thung lũng cong phi tuyến (Rosenbrock) và đa hố bất đối xứng (2D Styblinski-Tang):
+%          Ai thống trị? (Adam S_A=1.00 / 0.85, NAG 0.95 / 0.80, Polyak 1.00 / 0.75 trên Rosenbrock;
+%          Adam đạt 0.85 global success trên 2D Styblinski-Tang nhờ thoát được các góc phần tư xấu.)
+%
+% [Q4.8 — Tổng hợp bằng biểu đồ Pareto (Fig.~\ref{fig:pareto})]:
+%        - Nhìn 4 khung (a)-(d) của Fig.~\ref{fig:pareto} (góc trên-trái là lý tưởng:
+%          S_A cao + grad_evals thấp), bức tranh tổng thể cho thấy điều gì dẫn dắt sang RQ3?
+%          ("Vị trí đường biên Pareto đổi hẳn tùy chế độ -> cần một quy tắc chọn thích ứng theo chế độ!")
+% ------------------------------------------------------------------------------
+% >>> VIẾT NỘI DUNG MỤC 4.3 CỦA BẠN NGAY DƯỚI DÒNG NÀY <<<
+
 
 \input{tables/table4_nonconvex}
 
@@ -76,14 +133,40 @@
 
 \subsection{RQ3: Local-Probe Selection Rule and Independent Held-Out Validation}
 
-% [TODO — Mo ta ngan gon 4 nhanh cay quyet dinh cua `select_optimizer_rule` (hieu chuan tren Dev)
-% va phan tich Table~\ref{tab:rq3_heldout} tren 12 bai toan hoan toan moi (29,040 runs)]:
-% - Cheap local probes at x_0: empirical noise ratio rho_hat (5 queries), Hessian off-diagonal coupling
-%   gamma_off, local curvature spread kappa_hat, non-convexity & directional multimodality score.
-% - Calibrated strictly on Blocks 1-3 Dev splits; tested on 12 UNSEEN held-out tasks (H01-H12),
-%   including intermediate dims (d=20..80), unseen kappa/rho, and Haar-rotated Rastrigin/Ackley (d=5).
-% - Key result: matches Full 6-Opt Grid (120 configs) on 11/12 unseen tasks at 6x lower budget (20 configs),
-%   raising mean S_A from 0.685 (Tuned Adam) to 0.786 (+10.1%), 1.94x geomean speedup, and cutting
-%   non-convex relative gap by 2.74x (12.331 -> 4.494; e.g., 160x reduction on rotated Ackley d=5).
+% ------------------------------------------------------------------------------
+% CÂU HỎI GỢI Ý TỰ VIẾT MỤC 4.4 (~2 đoạn văn, 180–240 từ)
+% Tra cứu code & số liệu: analysis/selection_rule.py, results/tables/rq3_selection_validation.csv
+% Gọi Bảng: Table~\ref{tab:rq3_heldout}
+%
+% [Q4.9 — Mô tả Quy tắc chọn như một GIẢ THUYẾT THỰC NGHIỆM (Empirical Hypothesis)]:
+%        - Trước khi chạy tối ưu, ta đo nhanh những đặc trưng cục bộ giá rẻ nào tại x_0?
+%          (4 phép đo: tỷ số nhiễu thực nghiệm \hat{\rho} qua 5 truy vấn gradient;
+%           chỉ số trộn trục ngoài đường chéo \gamma_{off} của Hessian; độ lệch độ cong
+%           cục bộ \hat{\kappa}; và dấu hiệu phi lồi / đa cực trị theo hướng.)
+%        - Cây quyết định 4 nhánh ánh xạ từ các phép đo cục bộ sang optimizer đề xuất như thế nào?
+%          (1) Phi lồi đa cực trị mạnh (Rastrigin/Ackley-like) -> AdaGrad;
+%          (2) Nhiễu mạnh (\hat{\rho} >= 0.05) -> AdaGrad (hoặc GD ở nhiễu vừa);
+%          (3) Lồi/thung lũng hẹp nhưng trục bị xoay mạnh (\gamma_{off} cao) hoặc ưu tiên tốc độ -> Polyak/NAG;
+%          (4) Trục thẳng hàng / độ cong lớn không nhiễu / cần dải tuning rộng -> Adam.
+%
+% [Q4.10 — Chống rò rỉ dữ liệu (Zero Leakage) & Kết quả trên 12 bài toán HOÀN TOÀN MỚI]:
+%        - Quy tắc được hiệu chỉnh hoàn toàn trên tập Dev của Khối 1–3, rồi đem kiểm chứng
+%          trên 12 bài toán CHƯA TỪNG THẤY H01–H12 (29,040 lần chạy: gồm d=20..80 trung gian,
+%          kappa/rho mới, và Rastrigin/Ackley d=5 đã xoay Haar).
+%        - So sánh 4 chiến lược trong Table~\ref{tab:rq3_heldout} (Default Adam, Tuned Adam,
+%          Selection Rule của ta, và Full 6-Opt Grid):
+%          + Khớp Full Grid trên bao nhiêu/12 bài toán mới? (11/12 bài, rẻ hơn 6 lần: 20 vs 120 configs!)
+%          + S_A trung bình tăng bao nhiêu so với Tuned Adam và Default Adam?
+%            (0.786 vs 0.685 [+10.1%] và Default Adam 0.542 [+24.4%].)
+%          + Tốc độ trung bình nhân (geomean speedup) nhanh hơn mấy lần? (1.94x!)
+%          + Sai số tương đối trên nhóm phi lồi giảm mấy lần? (2.74x: 12.331 -> 4.494;
+%            riêng Ackley xoay d=5 giảm tới ~160 lần!)
+%
+% BẪY PHẢN BIỆN CẦN TRÁNH:
+%   - Phải gọi đây là "interpretable empirical selection rule / hypothesis" (chứ KHÔNG phóng đại
+%     là định lý phổ quát đúng cho mọi mạng nơ-ron!).
+% ------------------------------------------------------------------------------
+% >>> VIẾT NỘI DUNG MỤC 4.4 CỦA BẠN NGAY DƯỚI DÒNG NÀY <<<
+
 
 \input{tables/table4b_rq3_heldout}
