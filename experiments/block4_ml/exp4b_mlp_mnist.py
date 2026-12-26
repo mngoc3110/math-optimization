@@ -63,11 +63,13 @@ class TwoLayerMLP(nn.Module):
 
 def _mlp_loss_fn(
     model: nn.Module, batch: Tuple[torch.Tensor, torch.Tensor], device: torch.device
-) -> Tuple[torch.Tensor, int, int]:
-    x, y = batch[0].to(device), batch[1].to(device)
+) -> Tuple[torch.Tensor, torch.Tensor, int]:
+    x, y = batch[0], batch[1]
+    if x.device != device:
+        x, y = x.to(device), y.to(device)
     logits = model(x)
     loss = F.cross_entropy(logits, y)
-    correct = int((logits.argmax(dim=1) == y).sum().item())
+    correct = (logits.detach().argmax(dim=1) == y).sum()
     return loss, correct, int(y.shape[0])
 
 

@@ -45,8 +45,8 @@ class GPUTensorLoader:
         seed: int = 2026,
         augment_cifar: bool = False,
     ) -> None:
-        self.X = X.to(device, non_blocking=True)
-        self.y = y.to(device, non_blocking=True)
+        self.X = X.contiguous().to(device)
+        self.y = y.contiguous().to(device)
         self.n = int(self.X.shape[0])
         self.batch_size = int(batch_size)
         self.device = device
@@ -72,7 +72,7 @@ class GPUTensorLoader:
             if self.augment_cifar:
                 # Branchless zero-sync GPU RandomHorizontalFlip + Pad-4 RandomCrop
                 b = xb.shape[0]
-                flip_mask = (torch.rand(b, generator=self.gen) < 0.5).to(self.device, non_blocking=True)
+                flip_mask = (torch.rand(b, generator=self.gen) < 0.5).to(self.device)
                 xb = torch.where(flip_mask[:, None, None, None], torch.flip(xb, dims=[3]), xb)
                 xb_pad = torch.nn.functional.pad(xb, (4, 4, 4, 4), mode="reflect")
                 ox = int(torch.randint(0, 9, (1,), generator=self.gen).item())
@@ -250,24 +250,24 @@ def probe_minibatch_noise_ratio(
 def evaluate_loader(
     model: nn.Module,
     loader: DataLoader,
-    loss_fn: Callable[[nn.Module, Any, torch.device], Tuple[torch.Tensor, int, int]],
+    loss_fn: Callable[[nn.Module, Any, torch.device], Tuple[torch.Tensor, Any, int]],
     device: torch.device,
 ) -> Tuple[float, float]:
     model.eval()
-    total_loss = 0.0
-    total_correct = 0
+    total_loss = torch.zeros((), device=device, dtype=torch.float32)
+    total_correct = torch.zeros((), device=device, dtype=torch.long)
     total_samples = 0
     for batch in loader:
         loss, correct, n = loss_fn(model, batch, device)
-        val = float(loss.item())
-        if not math.isfinite(val):
-            return float("nan"), float("nan")
-        total_loss += val * n
-        total_correct += correct
+        total_loss = total_loss + loss.detach().float() * n
+        total_correct = total_correct + (correct if isinstance(correct, torch.Tensor) else int(correct))
         total_samples += n
     if total_samples == 0:
         return float("nan"), float("nan")
-    return total_loss / total_samples, float(total_correct) / float(total_samples)
+    val_loss = float((total_loss / total_samples).item())
+    if not math.isfinite(val_loss):
+        return float("nan"), float("nan")
+    return val_loss, float(total_correct.item()) / float(total_samples)
 
 
 def train_one_ml_run(

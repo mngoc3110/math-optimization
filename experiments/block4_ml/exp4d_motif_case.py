@@ -129,14 +129,16 @@ def ordinal_emd_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tenso
 def make_motif_loss_fn(lambda_emd: float = 0.5, lambda_l1: float = 1e-3):
     def _loss_fn(
         model: nn.Module, batch: Tuple[torch.Tensor, torch.Tensor], device: torch.device
-    ) -> Tuple[torch.Tensor, int, int]:
-        x, y = batch[0].to(device), batch[1].to(device)
+    ) -> Tuple[torch.Tensor, torch.Tensor, int]:
+        x, y = batch[0], batch[1]
+        if x.device != device:
+            x, y = x.to(device), y.to(device)
         logits = model(x)
         ce = F.cross_entropy(logits, y)
         emd = ordinal_emd_loss(logits, y)
         l1 = model.cls_head.weight.abs().mean()
         loss = ce + lambda_emd * emd + lambda_l1 * l1
-        correct = int((logits.argmax(dim=1) == y).sum().item())
+        correct = (logits.detach().argmax(dim=1) == y).sum()
         return loss, correct, int(y.shape[0])
 
     return _loss_fn
