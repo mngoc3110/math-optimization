@@ -38,6 +38,14 @@ def build_table5() -> pd.DataFrame:
             ].copy()
         )
 
+    label_map = {
+        ("MLP", "mnist"): "MLP-MNIST",
+        ("MLP", "fashion_mnist"): "MLP-FashionMNIST",
+        ("SmallCNN", "cifar10"): "SmallCNN-CIFAR10",
+        ("MoTIF-DAiSEE", "engageclip_daisee_stage2"): "MoTIF-DAiSEE",
+        ("MoTIF-Proxy", "motif_temporal_uci_proxy"): "MoTIF-Temporal (Proxy)",
+    }
+
     for fname, prefix in [
         ("block4b_mlp_summary.csv", "MLP"),
         ("block4c_cnn_summary.csv", "SmallCNN"),
@@ -47,7 +55,7 @@ def build_table5() -> pd.DataFrame:
         p = TAB_DIR / fname
         if p.exists():
             d = pd.read_csv(p)
-            d["task_group"] = d["dataset"].apply(lambda s: f"{prefix}-{s}")
+            d["task_group"] = d["dataset"].apply(lambda s: label_map.get((prefix, s), f"{prefix}-{s}"))
             frames.append(
                 d[
                     [

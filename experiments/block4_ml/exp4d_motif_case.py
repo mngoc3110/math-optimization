@@ -208,7 +208,7 @@ def main() -> None:
         args.cache_path, args.batch_size, seed=2026, device=device
     )
     loss_fn = make_motif_loss_fn(lambda_emd=0.5, lambda_l1=1e-3)
-    val_target = 0.05 if args.smoke else (0.55 if dlabel == "engageclip_daisee_stage2" else 0.85)
+    val_target = 0.05 if args.smoke else (0.55 if dlabel == "engageclip_daisee_stage2" else 0.60)
 
     def _builder():
         return MoTIFTemporalHead(num_concepts=n_concepts, num_classes=n_classes)
@@ -239,6 +239,7 @@ def main() -> None:
                 device=device,
                 epochs=ep_t,
                 val_acc_target=val_target,
+                eval_train_and_test_end=False,
                 seed=2026,
                 meta={"block": "block4d_motif", "phase": "tune", "dataset": dlabel, "rho_hat": rho_hat},
             )
